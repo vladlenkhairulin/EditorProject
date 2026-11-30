@@ -1,12 +1,18 @@
 package com.by.syncope28.arnotes
 
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -20,24 +26,55 @@ class SceneViewModel(
         )
     )
     val uiState : StateFlow<SceneUiState> = _uiState.asStateFlow()
-    fun loadScene(sceneName : String,
-        notes : List<Note>,
-        errorMessage : String? = null
-    ){
-        if (_uiState.value.result != SceneResult.Loading) {
-            return
-        }
-        viewModelScope.launch {
-            delay(700)
+    private var sceneLoad: Job? = null
+    private val _query = MutableStateFlow("")
+    val query = _query.asStateFlow()
+    private val _alphabetical = MutableStateFlow(false)
+    val alphabetical = _alphabetical.asStateFlow()
+
+    val searchResult = observeNoteSearch(
+        query, alphabetical, uiState.map { it.result }.distinctUntilChanged(),
+        SceneRepository.Companion::searchNotes
+    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SceneResult.Loading)
+
+    fun changeQuery(value: String) {
+        _query.value = value
+    }
+
+    fun changeSort(alphabetical: Boolean) {
+        _alphabetical.value = alphabetical
+    }
+
+    internal fun loadScene(
+        repository: SceneRepository,
+        sceneId: String?,
+        newSceneName: String?,
+        missingMessage: String,
+        loadError: String
+    ) {
+        if (sceneLoad != null) return
+        sceneLoad = viewModelScope.launch {
+            if (sceneId == null) {
+                _uiState.update { it.copy(result = SceneResult.Error(missingMessage)) }
+                return@launch
+            }
+            val scene = try {
+                repository.loadScene(sceneId, newSceneName)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e(SceneKeys.LOG_TAG, SceneKeys.LOG_LOAD_SCENE, error)
+                _uiState.update { it.copy(result = SceneResult.Error(loadError)) }
+                return@launch
+            }
+            val (name, notes) = scene
             _uiState.update {
                 it.copy(
-                    sceneName = sceneName,
+                    sceneName = name.orEmpty(),
                     result = when {
-                        errorMessage != null ->
-                            SceneResult.Error(errorMessage)
+                        name == null -> SceneResult.Error(missingMessage)
                         notes.isEmpty() -> SceneResult.Empty
-                        else ->
-                            SceneResult.Content(notes)
+                        else -> SceneResult.Content(notes)
                     }
                 )
             }

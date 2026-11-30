@@ -22,10 +22,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FabPosition
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,12 +48,18 @@ fun SceneScreen(
     onOpenNote : (String) -> Unit,
     onDelete : (String) -> Unit,
     onShare : () -> Unit,
-    onBack : () -> Unit
+    onBack : () -> Unit,
+    query: String = "",
+    alphabetical: Boolean = false,
+    searchResult: SceneResult? = null,
+    onQueryChange: (String) -> Unit = {},
+    onSortChange: (Boolean) -> Unit = {}
 ) {
-    val showAddButton = state.result is SceneResult.Content || state.result == SceneResult.Empty
+    val sceneReady = state.result is SceneResult.Content || state.result == SceneResult.Empty
+    val visibleResult = if (sceneReady && searchResult != null) searchResult else state.result
     Scaffold(
         floatingActionButton = {
-            if (showAddButton) {
+            if (sceneReady) {
                 FloatingActionButton(
                     onClick = {
                         onAdd()
@@ -76,7 +84,7 @@ fun SceneScreen(
                     )
                 },
                 actions = {
-                    if (state.result is SceneResult.Content || state.result == SceneResult.Empty) {
+                    if (sceneReady) {
                         IconButton(
                             onClick = {
                                 onShare()
@@ -103,7 +111,21 @@ fun SceneScreen(
                 .padding(innerPadding)
                 .padding(AppSpacing.Large)
         ) {
-            when (val result = state.result) {
+            if (sceneReady && searchResult != null) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.search_notes)) },
+                    singleLine = true
+                )
+                FilterChip(
+                    selected = alphabetical,
+                    onClick = { onSortChange(!alphabetical) },
+                    label = { Text(stringResource(R.string.sort_notes_alphabetically)) }
+                )
+            }
+            when (val result = visibleResult) {
                 SceneResult.Loading -> {
                     Box(
                         modifier = Modifier
@@ -163,6 +185,19 @@ fun SceneScreen(
                         }
                     }
                 }
+                SceneResult.EmptySearch -> {
+                    Text(
+                        text = stringResource(R.string.no_matching_notes),
+                        modifier = Modifier.padding(top = AppSpacing.Medium)
+                    )
+                }
+                SceneResult.SearchError -> {
+                    Text(
+                        text = stringResource(R.string.note_search_error),
+                        modifier = Modifier.padding(top = AppSpacing.Medium),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
                 else -> {
                     val notes = if (result is SceneResult.Content) {
                         result.notes
@@ -200,7 +235,7 @@ fun SceneScreen(
                         LazyColumn(
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(
-                                bottom = if (showAddButton) 80.dp else 0.dp
+                                bottom = if (sceneReady) 80.dp else 0.dp
                             )
                         ) {
                             items(notes, key = { note -> note.id }) { note ->
