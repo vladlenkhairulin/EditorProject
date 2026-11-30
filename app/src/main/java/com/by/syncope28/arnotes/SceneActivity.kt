@@ -1,46 +1,76 @@
 package com.by.syncope28.arnotes
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.deeplink.DeepLinkRequest
+import androidx.navigation3.runtime.deeplink.DeepLinkUri
+import androidx.navigation3.runtime.deeplink.UriDeepLinkMatcher
+import androidx.navigation3.runtime.deeplink.withBackStack
 import com.by.syncope28.arnotes.ui.theme.ARNotesTheme
+import java.util.UUID
+import kotlinx.serialization.serializer
 
 class SceneActivity : ComponentActivity() {
     private val sceneViewModel: SceneViewModel by viewModels()
-    companion object {
-        const val TAG = "ARNotes"
-        private const val LOG_ON_CREATE = "onCreate"
-        private const val LOG_ON_START = "onStart"
-        private const val LOG_ON_RESUME = "onResume"
-        private const val LOG_ON_PAUSE = "onPause"
-        private const val LOG_ON_STOP = "onStop"
-        private const val LOG_ON_DESTROY = "onDestroy"
+    private val appViewModel: AppViewModel by viewModels()
+
+    private val noteLinkMatcher = UriDeepLinkMatcher(
+        DeepLinkUri(SceneKeys.NOTE_LINK_PATTERN),
+        serializer<NoteLink>()
+    ).withBackStack { match ->
+        listOf(NoteList, NoteDetail(match.key.noteId))
     }
 
-    private val notes = mutableListOf<String>()
+    private val notes = mutableListOf<Note>()
     private var curSceneId = ""
     private var sceneName by mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Log.d(TAG, LOG_ON_CREATE)
-        val requestedSceneState = openRequestedScene(intent)
-        if (requestedSceneState == SceneState.Success) {
-                loadScene()
-        }
-
-
-        val errorMessage = if (requestedSceneState is SceneState.Error) {
-            requestedSceneState.message
+        appViewModel.loadSettings(this)
+        Log.d(SceneKeys.LOG_TAG, SceneKeys.LOG_ON_CREATE)
+        val link = intent.data
+        val noteLink = if (intent.action == Intent.ACTION_VIEW && link != null) {
+            val request = DeepLinkRequest(uri = DeepLinkUri(link.toString()))
+            noteLinkMatcher.match(request)
         } else {
             null
+        }
+        val requestedSceneState = try {
+            openRequestedScene(intent, noteLink?.key?.sceneId)
+        } catch (error: Exception) {
+            Log.e(SceneKeys.LOG_TAG, SceneKeys.LOG_OPEN_REQUESTED_SCENE, error)
+            SceneState.Error(getString(R.string.cannot_load_scene))
+        }
+        val errorMessage = when (requestedSceneState) {
+            SceneState.Success -> {
+                try {
+                    loadScene()
+                    null
+                } catch (error: Exception) {
+                    Log.e(SceneKeys.LOG_TAG, SceneKeys.LOG_LOAD_SCENE, error)
+                    getString(R.string.cannot_load_scene)
+                }
+            }
+            is SceneState.Error -> requestedSceneState.message
+            SceneState.Loading -> null
+        }
+        val initialBackStack = if (errorMessage == null && noteLink != null) {
+            noteLink.backStack
+        } else {
+            listOf(NoteList)
         }
         sceneViewModel.loadScene (
             sceneName = sceneName,
@@ -48,30 +78,49 @@ class SceneActivity : ComponentActivity() {
             errorMessage = errorMessage
         )
 
-        val darkTheme = intent.getBooleanExtra(SceneKeys.EXTRA_DARK_THEME, false)
-        val dynamicColor = intent.getBooleanExtra(SceneKeys.EXTRA_DYNAMIC_COLOR, false)
         setContent {
+            val appState by appViewModel.uiState.collectAsStateWithLifecycle()
+            val systemDarkTheme = isSystemInDarkTheme()
+            LaunchedEffect(systemDarkTheme) {
+                appViewModel.refreshSettings(systemDarkTheme)
+            }
+            val darkTheme = appState.darkTheme ?: systemDarkTheme
+            val dynamicColor = appState.dynamicColor
             ARNotesTheme (
                 darkTheme = darkTheme,
                 dynamicColor = dynamicColor
             ){
-                SceneScreenContainer(
-                    viewModel = sceneViewModel,
-                    onShare = {
-                        shareScene()
-                    },
-                    onBack = {
-                        finish()
+                AppScreenContainer(
+                    viewModel = appViewModel,
+                    onShareProfile = { link ->
+                        shareLink(link, getString(R.string.share_profile))
                     }
-                )
+                ) {
+                    SceneScreenContainer(
+                        viewModel = sceneViewModel,
+                        initialBackStack = initialBackStack,
+                        onShare = {
+                            shareScene()
+                        },
+                        onShareNote = { noteId ->
+                            shareNote(noteId)
+                        },
+                        onBack = {
+                            finish()
+                        }
+                    )
+                }
             }
         }
     }
 
-    private fun openRequestedScene(intent: Intent): SceneState {
+    private fun openRequestedScene(intent: Intent, linkedSceneId: String?): SceneState {
         val link = intent.data
         if (link != null) {
-            val sceneId = link.lastPathSegment
+            val sceneId = linkedSceneId ?: link.pathSegments.takeIf {
+                link.scheme == SceneKeys.LINK_SCHEME && link.host == SceneKeys.LINK_HOST &&
+                    it.size == 2 && it[0] == SceneKeys.SCENE
+            }?.get(1)
             if (sceneId != null && checkScene(sceneId)) {
                 curSceneId = sceneId
                 return SceneState.Success
@@ -117,16 +166,31 @@ class SceneActivity : ComponentActivity() {
 
     private fun saveScene() {
         val state = sceneViewModel.uiState.value
-        getSharedPreferences("${SceneKeys.PREF_SCENE_PREFIX}$curSceneId", MODE_PRIVATE)
-            .edit {
-                putString(
-                    SceneKeys.PREF_SCENE_NAME, state.sceneName
-                )
-                putStringSet(
-                    SceneKeys.PREF_NOTES, sceneViewModel.currentNotes().toSet()
-                )
+        if (state.result !is SceneResult.Content && state.result != SceneResult.Empty) {
+            return
+        }
+        saveNotes(sceneViewModel.currentNotes())
+        Log.d(SceneKeys.LOG_TAG, getString(R.string.scene_saved))
+    }
+
+    private fun saveNotes(notes: List<Note>) {
+        val storage = getSharedPreferences("${SceneKeys.PREF_SCENE_PREFIX}$curSceneId", MODE_PRIVATE)
+        val oldIds = storage.getString(SceneKeys.PREF_NOTE_IDS, "").orEmpty()
+            .split(",")
+            .filter { it.isNotEmpty() }
+        val newIds = notes.map { it.id }
+
+        storage.edit {
+            putString(SceneKeys.PREF_NOTE_IDS, newIds.joinToString(","))
+            for (note in notes) {
+                putString("${SceneKeys.PREF_NOTE_TEXT_PREFIX}${note.id}", note.text)
             }
-        Log.d(TAG, getString(R.string.scene_saved))
+            for (id in oldIds) {
+                if (id !in newIds) {
+                    remove("${SceneKeys.PREF_NOTE_TEXT_PREFIX}$id")
+                }
+            }
+        }
     }
 
     private fun loadScene() {
@@ -134,16 +198,38 @@ class SceneActivity : ComponentActivity() {
         sceneName = storage.getString(
             SceneKeys.PREF_SCENE_NAME, ""
         ) ?: ""
-        val savedNotes = storage.getStringSet(
-            SceneKeys.PREF_NOTES, emptySet()
-        )
-        if (savedNotes != null) {
-            notes.addAll(savedNotes)
+        val savedIds = storage.getString(SceneKeys.PREF_NOTE_IDS, null)
+        if (savedIds == null) {
+            val legacyNotes = storage.getStringSet(SceneKeys.PREF_NOTES, emptySet()).orEmpty()
+            notes.addAll(legacyNotes.map { Note(UUID.randomUUID().toString(), it) })
+            if (notes.isNotEmpty()) {
+                saveNotes(notes)
+            }
+            return
+        }
+
+        for (id in savedIds.split(",")) {
+            if (id.isEmpty()) continue
+            val text = checkNotNull(
+                storage.getString("${SceneKeys.PREF_NOTE_TEXT_PREFIX}$id", null)
+            )
+            notes.add(Note(id, text))
         }
     }
 
     private fun shareScene() {
         val link = "${SceneKeys.SCENE_LINK_PREFIX}$curSceneId"
+        shareLink(link, getString(R.string.share_scene))
+    }
+
+    private fun shareNote(noteId: String) {
+        saveScene()
+        val sceneId = Uri.encode(curSceneId)
+        val link = "${SceneKeys.SCENE_LINK_PREFIX}$sceneId/${SceneKeys.NOTE}/${Uri.encode(noteId)}"
+        shareLink(link)
+    }
+
+    private fun shareLink(link: String, title: String? = null) {
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = SceneKeys.SHARE_MIME_TYPE
             putExtra(
@@ -151,33 +237,34 @@ class SceneActivity : ComponentActivity() {
                 link
             )
         }
-        startActivity(Intent.createChooser(shareIntent, getString(R.string.share_scene)))
+        startActivity(Intent.createChooser(shareIntent, title))
     }
 
 
     override fun onStart() {
         super.onStart()
-        Log.d(TAG, LOG_ON_START)
+        Log.d(SceneKeys.LOG_TAG, SceneKeys.LOG_ON_START)
     }
 
     override fun onResume() {
         super.onResume()
-        Log.d(TAG, LOG_ON_RESUME)
+        appViewModel.refreshSettings()
+        Log.d(SceneKeys.LOG_TAG, SceneKeys.LOG_ON_RESUME)
     }
 
     override fun onPause() {
         super.onPause()
-        Log.d(TAG, LOG_ON_PAUSE)
+        Log.d(SceneKeys.LOG_TAG, SceneKeys.LOG_ON_PAUSE)
     }
 
     override fun onStop() {
         super.onStop()
         if (curSceneId.isNotEmpty()) saveScene()
-        Log.d(TAG, LOG_ON_STOP)
+        Log.d(SceneKeys.LOG_TAG, SceneKeys.LOG_ON_STOP)
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        Log.d(TAG, LOG_ON_DESTROY)
+        Log.d(SceneKeys.LOG_TAG, SceneKeys.LOG_ON_DESTROY)
     }
 }
