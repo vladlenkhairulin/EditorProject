@@ -1,0 +1,46 @@
+package com.by.syncope28.arnotes
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+internal fun observeNoteSearch(
+    query: StateFlow<String>,
+    alphabetical: StateFlow<Boolean>,
+    sceneResult: Flow<SceneResult>,
+    search: suspend (List<Note>, String, Boolean) -> List<Note>
+): Flow<SceneResult> {
+    val debouncedQuery = query
+        .map { it.trim() }
+        .debounce { if (it.isEmpty()) 0L else 300L }
+        .distinctUntilChanged()
+
+    return combine(debouncedQuery, alphabetical, sceneResult, ::Triple)
+        .flatMapLatest { (text, sort, result) ->
+            flow {
+                if (result is SceneResult.Content) {
+                    if (text.isEmpty() && !sort) {
+                        emit(result)
+                    } else {
+                        val matches = search(result.notes, text, sort)
+                        emit(if (matches.isEmpty()) SceneResult.EmptySearch else SceneResult.Content(matches))
+                    }
+                } else {
+                    emit(result)
+                }
+            }.catch { error ->
+                if (error is CancellationException || error !is Exception) throw error
+                emit(SceneResult.SearchError)
+            }
+        }
+}

@@ -2,7 +2,9 @@ package com.by.syncope28.arnotes
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -33,7 +35,16 @@ fun SceneScreenContainer(
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
+    val alphabetical by viewModel.alphabetical.collectAsStateWithLifecycle()
+    val searchResult by viewModel.searchResult.collectAsStateWithLifecycle()
     val backStack = rememberNavBackStack(*initialBackStack.toTypedArray())
+    val sceneFailed = state.result is SceneResult.Error
+    LaunchedEffect(sceneFailed) {
+        if (sceneFailed && backStack.size > 1) {
+            backStack.removeLastOrNull()
+        }
+    }
     val adaptiveInfo = currentWindowAdaptiveInfoV2()
     val strategy = rememberListDetailSceneStrategy<NavKey>(
         directive = calculatePaneScaffoldDirective(adaptiveInfo)
@@ -50,14 +61,21 @@ fun SceneScreenContainer(
     val snackbarHostState = remember { SnackbarHostState() }
     val messageId = state.userMessage
     val message = if (messageId != null) stringResource(messageId) else null
+    val hideLabel = stringResource(R.string.hide)
     LaunchedEffect(messageId) {
         if (message != null) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = hideLabel,
+                duration = SnackbarDuration.Short
+            )
             viewModel.messageShown()
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier
+        .fillMaxSize()
+        .imePadding()) {
         NavDisplay(
             backStack = backStack,
             onBack = popBackStack,
@@ -68,6 +86,11 @@ fun SceneScreenContainer(
                 ) {
                     SceneScreen(
                         state = state,
+                        query = query,
+                        alphabetical = alphabetical,
+                        searchResult = searchResult,
+                        onQueryChange = viewModel::changeQuery,
+                        onSortChange = viewModel::changeSort,
                         onAdd = {
                             if (backStack.lastOrNull() !is NoteEdit) {
                                 viewModel.changeDraft("")
