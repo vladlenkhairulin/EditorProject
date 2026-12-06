@@ -44,8 +44,9 @@ class SceneActivity : ComponentActivity() {
             null
         }
         val newSceneName = if (link == null) intent.getStringExtra(SceneKeys.EXTRA_SCENE_NAME) else null
+        val fromCloud = link == null && intent.getBooleanExtra(SceneKeys.EXTRA_CLOUD_SCENE, false)
         val sceneId = if (link == null) {
-            intent.getStringExtra(SceneKeys.EXTRA_SCENE_ID)?.takeIf { newSceneName != null }
+            intent.getStringExtra(SceneKeys.EXTRA_SCENE_ID)?.takeIf { fromCloud || newSceneName != null }
         } else {
             noteLink?.key?.sceneId ?: link.pathSegments.takeIf {
                 link.scheme == SceneKeys.LINK_SCHEME && link.host == SceneKeys.LINK_HOST &&
@@ -54,13 +55,19 @@ class SceneActivity : ComponentActivity() {
         }
         curSceneId = sceneId.orEmpty()
         val initialBackStack = noteLink?.backStack ?: listOf(NoteList)
-        sceneViewModel.loadScene(
-            repository = repository,
-            sceneId = sceneId,
-            newSceneName = newSceneName,
-            missingMessage = getString(if (link == null) R.string.scene_not_found else R.string.link_invalid),
-            loadError = getString(R.string.cannot_load_scene)
-        )
+        fun loadScene(retry: Boolean = false) {
+            sceneViewModel.loadScene(
+                repository = repository,
+                fromCloud = fromCloud,
+                sceneId = sceneId,
+                newSceneName = newSceneName,
+                missingMessage = getString(if (link == null) R.string.scene_not_found else R.string.link_invalid),
+                loadError = getString(R.string.cannot_load_scene),
+                retry = retry,
+                messageFor = applicationContext::getString
+            )
+        }
+        loadScene()
 
         setContent {
             val appState by appViewModel.uiState.collectAsStateWithLifecycle()
@@ -89,6 +96,16 @@ class SceneActivity : ComponentActivity() {
                         onShareNote = { noteId ->
                             shareNote(noteId)
                         },
+                        onRetry = { loadScene(true) },
+                        onHome = {
+                            if (!fromCloud) {
+                                val homeIntent = Intent(this@SceneActivity, MainActivity::class.java)
+                                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                    .putExtra(SceneKeys.EXTRA_OPEN_HOME, true)
+                                startActivity(homeIntent)
+                            }
+                            finish()
+                        },
                         onBack = {
                             finish()
                         }
@@ -99,6 +116,7 @@ class SceneActivity : ComponentActivity() {
     }
 
     private fun saveScene() {
+        if (!sceneViewModel.isLocalScene) return
         val state = sceneViewModel.uiState.value
         if (state.result !is SceneResult.Content && state.result != SceneResult.Empty) {
             return

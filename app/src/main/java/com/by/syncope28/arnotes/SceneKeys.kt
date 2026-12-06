@@ -3,6 +3,8 @@ package com.by.syncope28.arnotes
 object SceneKeys {
     const val EXTRA_SCENE_ID = "SCENE_ID"
     const val EXTRA_SCENE_NAME = "SCENE_NAME"
+    const val EXTRA_CLOUD_SCENE = "CLOUD_SCENE"
+    const val EXTRA_OPEN_HOME = "OPEN_HOME"
     const val EXTRA_DARK_THEME = "DARK_THEME"
     const val EXTRA_DYNAMIC_COLOR = "DYNAMIC_COLOR"
 

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -53,7 +54,9 @@ fun SceneScreen(
     alphabetical: Boolean = false,
     searchResult: SceneResult? = null,
     onQueryChange: (String) -> Unit = {},
-    onSortChange: (Boolean) -> Unit = {}
+    onSortChange: (Boolean) -> Unit = {},
+    onRetry: () -> Unit = {},
+    onHome: (() -> Unit)? = null
 ) {
     val sceneReady = state.result is SceneResult.Content || state.result == SceneResult.Empty
     val visibleResult = if (sceneReady && searchResult != null) searchResult else state.result
@@ -77,6 +80,13 @@ fun SceneScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    if (onHome != null) {
+                        IconButton(onClick = onHome, enabled = !state.saving) {
+                            Icon(Icons.Default.Home, contentDescription = stringResource(R.string.back_to_home))
+                        }
+                    }
+                },
                 title = {
                     Text(
                         text = state.sceneName,
@@ -167,11 +177,16 @@ fun SceneScreen(
                             Spacer(
                                 modifier = Modifier.height(AppSpacing.Medium)
                             )
-                            Text(
-                                text = result.message,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
+                            val failure = state.loadFailure
+                            if (failure != null) {
+                                SceneNetworkNotice(failure, onRetry)
+                            } else {
+                                Text(
+                                    text = result.message,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
                             Spacer(
                                 modifier = Modifier.height(AppSpacing.Medium)
                             )
