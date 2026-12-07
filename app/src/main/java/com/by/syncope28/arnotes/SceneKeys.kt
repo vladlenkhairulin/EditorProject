@@ -44,4 +44,7 @@ object SceneKeys {
     const val LOG_ON_STOP = "onStop"
     const val LOG_ON_DESTROY = "onDestroy"
     const val LOG_LOAD_SCENE = "loadScene"
+    const val LOG_SEARCH_TAG = "ARNotesSearch"
+    const val LOG_SCENE_SEARCH_CANCELLED = "Поиск сцен отменён"
+    const val LOG_NOTE_SEARCH_CANCELLED = "Поиск заметок отменён"
 }

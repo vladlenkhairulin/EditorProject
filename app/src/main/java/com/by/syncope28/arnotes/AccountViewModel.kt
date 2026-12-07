@@ -18,13 +18,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
-internal data class AccountState(
-    val uid: String? = null,
-    val email: String? = null,
-    val busy: Boolean = false,
-    val error: Int? = null
-)
-
 internal class AccountViewModel : ViewModel() {
     private val auth = FirebaseAuth.getInstance()
     private val _state = MutableStateFlow(AccountState())

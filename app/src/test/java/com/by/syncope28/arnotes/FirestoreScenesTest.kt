@@ -36,8 +36,8 @@ class FirestoreScenesTest {
         server.enqueue(MockResponse().setBody("""[{"document":${document(6, "Кухня 6")}}]"""))
 
         val repository = repository()
-        val first = repository.list(" КУХ ", ascending = false)
-        val second = repository.list(" КУХ ", ascending = false, after = first.next)
+        val first = repository.loadScenePage(" КУХ ", ascending = false)
+        val second = repository.loadScenePage(" КУХ ", ascending = false, after = first.next)
 
         assertEquals(SceneSummary("1", "Кухня 1"), first.scenes.first())
         assertEquals(PAGE_SIZE, first.scenes.size)
@@ -73,7 +73,7 @@ class FirestoreScenesTest {
         server.enqueue(MockResponse().setBody(document(1, "Сцена")))
         server.enqueue(MockResponse().setBody("""{"writeResults":[{"updateTime":"2026-11-02T00:00:00Z"}]}"""))
         val repository = repository()
-        assertTrue(repository.list("", ascending = true).scenes.isEmpty())
+        assertTrue(repository.loadScenePage("", ascending = true).scenes.isEmpty())
         val scene = repository.get("1")
         assertEquals(SceneSummary("1", "Сцена"), scene.summary)
         val saved = repository.saveNotes(scene, listOf(Note("n1", "Текст")))
@@ -105,11 +105,11 @@ class FirestoreScenesTest {
             500 to NetworkProblem.UNAVAILABLE
         )) {
             server.enqueue(MockResponse().setResponseCode(status).setBody("<html>invalid JSON</html>"))
-            assertEquals(problem, failure { repository().list("", ascending = true) }.problem)
+            assertEquals(problem, failure { repository().loadScenePage("", ascending = true) }.problem)
         }
         server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "5"))
         val before = System.currentTimeMillis()
-        val error = failure { repository().list("", ascending = true) }
+        val error = failure { repository().loadScenePage("", ascending = true) }
         assertEquals(NetworkProblem.RATE_LIMIT, error.problem)
         assertTrue(error.retryAtMillis >= before + 5_000)
     }
@@ -118,9 +118,9 @@ class FirestoreScenesTest {
     fun mapsMalformedSuccessAndTimeout() = runBlocking {
         val client = OkHttpClient.Builder().readTimeout(300, TimeUnit.MILLISECONDS).build()
         server.enqueue(MockResponse().setBody("[broken"))
-        assertEquals(NetworkProblem.INVALID_DATA, failure { repository().list("", true) }.problem)
+        assertEquals(NetworkProblem.INVALID_DATA, failure { repository().loadScenePage("", true) }.problem)
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
-        assertEquals(NetworkProblem.TIMEOUT, failure { repository(client).list("", true) }.problem)
+        assertEquals(NetworkProblem.TIMEOUT, failure { repository(client).loadScenePage("", true) }.problem)
     }
 
     @Test
@@ -134,7 +134,7 @@ class FirestoreScenesTest {
     @Test
     fun retriesReadUpToTwoTimesAndDoesNotRetryWrites() = runBlocking {
         repeat(3) { server.enqueue(MockResponse().setResponseCode(503)) }
-        assertEquals(NetworkProblem.UNAVAILABLE, failure { repository().list("", true) }.problem)
+        assertEquals(NetworkProblem.UNAVAILABLE, failure { repository().loadScenePage("", true) }.problem)
         assertEquals(3, server.requestCount)
         server.enqueue(MockResponse().setResponseCode(503))
         assertEquals(NetworkProblem.UNAVAILABLE, failure { repository().create("1", "Сцена") }.problem)
@@ -151,7 +151,7 @@ class FirestoreScenesTest {
         }).build()
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
         val oldSearch = async(start = CoroutineStart.UNDISPATCHED) {
-            repository(client).list("старый", ascending = true)
+            repository(client).loadScenePage("старый", ascending = true)
         }
         assertNotNull(server.takeRequest(3, TimeUnit.SECONDS))
         oldSearch.cancelAndJoin()

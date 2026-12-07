@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Home
@@ -127,6 +128,13 @@ fun SceneScreen(
                     onValueChange = onQueryChange,
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.search_notes)) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { onQueryChange("") }) {
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.clear_search))
+                            }
+                        }
+                    },
                     singleLine = true
                 )
                 FilterChip(
@@ -177,9 +185,9 @@ fun SceneScreen(
                             Spacer(
                                 modifier = Modifier.height(AppSpacing.Medium)
                             )
-                            val failure = state.loadFailure
-                            if (failure != null) {
-                                SceneNetworkNotice(failure, onRetry)
+                            val notice = state.loadNotice
+                            if (notice != null) {
+                                SceneNetworkNotice(notice, onRetry)
                             } else {
                                 Text(
                                     text = result.message,

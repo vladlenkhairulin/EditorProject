@@ -11,8 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -88,6 +92,13 @@ internal fun MainScreen(
                 value = list.query,
                 onValueChange = onQueryChange,
                 label = { Text(stringResource(R.string.cloud_search_scenes)) },
+                trailingIcon = {
+                    if (list.query.isNotEmpty()) {
+                        IconButton(onClick = { onQueryChange("") }) {
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.clear_search))
+                        }
+                    }
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -114,7 +125,7 @@ internal fun MainScreen(
 }
 
 @Composable
-internal fun SceneNetworkNotice(error: SceneNetworkException, onRetry: () -> Unit) {
+internal fun SceneNetworkNotice(error: SceneErrorUiState, onRetry: () -> Unit) {
     var retryEnabled by remember(error) {
         mutableStateOf(error.retryAtMillis <= System.currentTimeMillis())
     }
@@ -122,13 +133,8 @@ internal fun SceneNetworkNotice(error: SceneNetworkException, onRetry: () -> Uni
         delay((error.retryAtMillis - System.currentTimeMillis()).coerceAtLeast(0))
         retryEnabled = true
     }
-    Text(stringResource(error.problem.message), color = MaterialTheme.colorScheme.error)
+    Text(stringResource(error.message), color = MaterialTheme.colorScheme.error)
     Button(onClick = onRetry, enabled = retryEnabled) {
-        val label = when (error.problem) {
-            NetworkProblem.SIGN_IN -> R.string.cloud_sign_in_again
-            NetworkProblem.CONFLICT -> R.string.cloud_reload
-            else -> R.string.cloud_retry
-        }
-        Text(stringResource(label))
+        Text(stringResource(error.retryLabel))
     }
 }

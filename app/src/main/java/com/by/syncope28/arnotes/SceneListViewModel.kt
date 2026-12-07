@@ -1,7 +1,9 @@
 package com.by.syncope28.arnotes
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,26 +11,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal data class SceneListState(
-    val uid: String? = null,
-    val query: String = "",
-    val ascending: Boolean = true,
-    val scenes: List<SceneSummary> = emptyList(),
-    val next: SceneCursor? = null,
-    val loading: Boolean = true,
-    val error: SceneNetworkException? = null
-)
-
 internal class SceneListViewModel : ViewModel() {
     private val repository = SceneCloud.repository
     private val _state = MutableStateFlow(SceneListState())
     val state = _state.asStateFlow()
     private var request: Job? = null
+    private var lastProblem: NetworkProblem? = null
     private var retryAtMillis = 0L
 
     fun changeAccount(uid: String?) {
         if (_state.value.uid == uid) return
         request?.cancel()
+        lastProblem = null
         retryAtMillis = 0
         _state.value = SceneListState(uid = uid)
         if (uid != null) refresh()
@@ -60,6 +54,8 @@ internal class SceneListViewModel : ViewModel() {
         val current = _state.value
         if (current.uid == null) return
         request?.cancel()
+        val refreshToken = lastProblem == NetworkProblem.SIGN_IN
+        lastProblem = null
         _state.update {
             it.copy(
                 scenes = if (after == null) emptyList() else it.scenes,
@@ -69,16 +65,16 @@ internal class SceneListViewModel : ViewModel() {
             )
         }
         request = viewModelScope.launch {
-            delay(pauseMillis)
             try {
+                delay(pauseMillis)
                 if (System.currentTimeMillis() < retryAtMillis) {
                     throw SceneNetworkException(NetworkProblem.RATE_LIMIT, retryAtMillis)
                 }
-                val page = repository.list(
+                val page = repository.loadScenePage(
                     current.query,
                     current.ascending,
                     after,
-                    refresh = current.error?.problem == NetworkProblem.SIGN_IN
+                    refresh = refreshToken
                 )
                 _state.update {
                     it.copy(
@@ -87,9 +83,13 @@ internal class SceneListViewModel : ViewModel() {
                         loading = false
                     )
                 }
+            } catch (error: CancellationException) {
+                Log.d(SceneKeys.LOG_SEARCH_TAG, SceneKeys.LOG_SCENE_SEARCH_CANCELLED)
+                throw error
             } catch (error: SceneNetworkException) {
+                lastProblem = error.problem
                 retryAtMillis = error.retryAtMillis
-                _state.update { it.copy(loading = false, error = error) }
+                _state.update { it.copy(loading = false, error = error.toErrorUiState()) }
             }
         }
     }

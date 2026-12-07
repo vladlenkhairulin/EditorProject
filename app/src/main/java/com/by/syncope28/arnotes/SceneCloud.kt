@@ -16,10 +16,8 @@ internal object SceneCloud {
     private suspend fun session(project: String, refresh: Boolean): FirebaseSession {
         val auth = FirebaseAuth.getInstance()
         try {
-            val user = auth.currentUser?.takeUnless { it.isAnonymous }
-                ?: throw SceneNetworkException(NetworkProblem.SIGN_IN)
-            val token = user.getIdToken(refresh).await().token
-                ?: throw SceneNetworkException(NetworkProblem.SIGN_IN)
+            val user = auth.currentUser?.takeUnless { it.isAnonymous } ?: throw SceneNetworkException(NetworkProblem.SIGN_IN)
+            val token = user.getIdToken(refresh).await().token ?: throw SceneNetworkException(NetworkProblem.SIGN_IN)
             return FirebaseSession(project, user.uid, token)
         } catch (error: CancellationException) {
             throw error

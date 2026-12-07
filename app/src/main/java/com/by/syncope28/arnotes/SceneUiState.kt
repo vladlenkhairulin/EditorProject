@@ -5,7 +5,9 @@ data class SceneUiState(
     val draft: String = "",
     val result: SceneResult = SceneResult.Loading,
     val userMessage: Int? = null,
-    val loadFailure: SceneNetworkException? = null,
+    val loadNotice: SceneErrorUiState? = null,
     val saving: Boolean = false,
     val closeEditor: Boolean = false
 )
+
+data class SceneErrorUiState(val message: Int, val retryLabel: Int, val retryAtMillis: Long)

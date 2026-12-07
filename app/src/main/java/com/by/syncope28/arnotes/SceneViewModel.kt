@@ -27,6 +27,7 @@ class SceneViewModel(
     )
     val uiState : StateFlow<SceneUiState> = _uiState.asStateFlow()
     private var sceneLoad: Job? = null
+    private var lastLoadFailure: SceneNetworkException? = null
     private val cloud = SceneCloud.repository
     private var cloudScene: CloudScene? = null
     var isLocalScene = false
@@ -59,51 +60,70 @@ class SceneViewModel(
         messageFor: (Int) -> String
     ) {
         if (sceneLoad?.isActive == true || (!retry && sceneLoad != null)) return
-        val previousFailure = _uiState.value.loadFailure
+        val previousFailure = lastLoadFailure
         if (previousFailure != null && System.currentTimeMillis() < previousFailure.retryAtMillis) return
-        _uiState.update { it.copy(result = SceneResult.Loading, loadFailure = null) }
+        publishScene(SceneState.Loading, missingMessage, loadError, messageFor)
         sceneLoad = viewModelScope.launch {
-            if (sceneId == null) {
-                _uiState.update { it.copy(result = SceneResult.Error(missingMessage)) }
-                return@launch
+            val scene = openScene(
+                repository, fromCloud, sceneId, newSceneName,
+                refreshToken = previousFailure?.problem == NetworkProblem.SIGN_IN
+            )
+            publishScene(scene, missingMessage, loadError, messageFor)
+        }
+    }
+
+    private suspend fun openScene(
+        repository: SceneRepository,
+        fromCloud: Boolean,
+        sceneId: String?,
+        newSceneName: String?,
+        refreshToken: Boolean
+    ): SceneState {
+        if (sceneId == null) return SceneState.Error()
+        return try {
+            val local = if (fromCloud) null else repository.loadScene(sceneId, newSceneName)
+            val localName = local?.first
+            isLocalScene = localName != null
+            if (local != null && localName != null) {
+                SceneState.Success(localName, local.second)
+            } else {
+                val loaded = if (newSceneName == null) cloud.get(sceneId, refreshToken)
+                else cloud.create(sceneId, newSceneName, refreshToken)
+                cloudScene = loaded
+                SceneState.Success(loaded.summary.name, loaded.notes)
             }
-            val scene = try {
-                val local = if (fromCloud) null else repository.loadScene(sceneId, newSceneName)
-                isLocalScene = local?.first != null
-                if (local?.first != null) {
-                    local
-                } else {
-                    val refresh = previousFailure?.problem == NetworkProblem.SIGN_IN
-                    val loaded = if (newSceneName == null) {
-                        cloud.get(sceneId, refresh)
-                    } else {
-                        cloud.create(sceneId, newSceneName, refresh)
-                    }
-                    cloudScene = loaded
-                    loaded.summary.name to loaded.notes
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: SceneNetworkException) {
-                _uiState.update {
-                    it.copy(result = SceneResult.Error(messageFor(error.problem.message)), loadFailure = error)
-                }
-                return@launch
-            } catch (error: Exception) {
-                Log.e(SceneKeys.LOG_TAG, SceneKeys.LOG_LOAD_SCENE, error)
-                _uiState.update { it.copy(result = SceneResult.Error(loadError)) }
-                return@launch
-            }
-            val (name, notes) = scene
-            _uiState.update {
-                it.copy(
-                    sceneName = name.orEmpty(),
-                    result = when {
-                        name == null -> SceneResult.Error(missingMessage)
-                        notes.isEmpty() -> SceneResult.Empty
-                        else -> SceneResult.Content(notes)
-                    }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: SceneNetworkException) {
+            SceneState.Error(error)
+        } catch (error: Exception) {
+            Log.e(SceneKeys.LOG_TAG, SceneKeys.LOG_LOAD_SCENE, error)
+            SceneState.Error(error)
+        }
+    }
+
+    private fun publishScene(
+        scene: SceneState, missingMessage: String, loadError: String, messageFor: (Int) -> String
+    ) {
+        val failure = (scene as? SceneState.Error)?.cause as? SceneNetworkException
+        lastLoadFailure = failure
+        val notice = failure?.toErrorUiState()
+        _uiState.update { state ->
+            when (scene) {
+                SceneState.Loading -> state.copy(result = SceneResult.Loading, loadNotice = null)
+                is SceneState.Success -> state.copy(
+                    sceneName = scene.name,
+                    result = if (scene.notes.isEmpty()) SceneResult.Empty else SceneResult.Content(scene.notes),
+                    loadNotice = null
                 )
+                is SceneState.Error -> {
+                    val message = when {
+                        notice != null -> messageFor(notice.message)
+                        scene.cause == null -> missingMessage
+                        else -> loadError
+                    }
+                    state.copy(result = SceneResult.Error(message), loadNotice = notice)
+                }
             }
         }
     }
@@ -222,4 +242,13 @@ class SceneViewModel(
         }
     }
 
+}
+
+internal fun SceneNetworkException.toErrorUiState(): SceneErrorUiState {
+    val label = when (problem) {
+        NetworkProblem.SIGN_IN -> R.string.cloud_sign_in_again
+        NetworkProblem.CONFLICT -> R.string.cloud_reload
+        else -> R.string.cloud_retry
+    }
+    return SceneErrorUiState(problem.message, label, retryAtMillis)
 }
