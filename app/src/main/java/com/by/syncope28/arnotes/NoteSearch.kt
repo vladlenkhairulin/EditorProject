@@ -1,5 +1,6 @@
 package com.by.syncope28.arnotes
 
+import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onCompletion
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 internal fun observeNoteSearch(
@@ -41,6 +43,10 @@ internal fun observeNoteSearch(
             }.catch { error ->
                 if (error is CancellationException || error !is Exception) throw error
                 emit(SceneResult.SearchError)
+            }.onCompletion { cause ->
+                if (cause is CancellationException) {
+                    Log.d(SceneKeys.LOG_SEARCH_TAG, SceneKeys.LOG_NOTE_SEARCH_CANCELLED)
+                }
             }
         }
 }
