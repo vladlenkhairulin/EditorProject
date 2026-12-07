@@ -1,5 +1,10 @@
 <resources>
     <string name="app_name">ARNotes</string>
+    <string name="hide">Скрыть</string>
+    <string name="search_notes">Поиск по заметкам</string>
+    <string name="sort_notes_alphabetically">По алфавиту</string>
+    <string name="no_matching_notes">По запросу ничего не найдено</string>
+    <string name="note_search_error">Не удалось выполнить поиск</string>
     <string name="scene_1">Сцена 1</string>
     <string name="scene_name">Название сцены</string>
     <string name="create_scene">Создать сцену</string>

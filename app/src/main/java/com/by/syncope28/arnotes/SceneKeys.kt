@@ -14,6 +14,7 @@ object SceneKeys {
     const val PREF_DYNAMIC_COLOR = "dynamic_color"
 
     const val PREF_SCENE_PREFIX = "scene_"
+    const val PREF_SCENE_NAMES = "arnotes_scene_names"
     const val PREF_SCENE_NAME = "SCENE_NAME"
     const val PREF_NOTES = "notes"
     const val PREF_NOTE_IDS = "note_ids"
@@ -40,6 +41,7 @@ object SceneKeys {
     const val LOG_ON_PAUSE = "onPause"
     const val LOG_ON_STOP = "onStop"
     const val LOG_ON_DESTROY = "onDestroy"
-    const val LOG_OPEN_REQUESTED_SCENE = "openRequestedScene"
     const val LOG_LOAD_SCENE = "loadScene"
+    const val LOG_SEARCH_TAG = "ARNotesSearch"
+    const val LOG_NOTE_SEARCH_CANCELLED = "Поиск заметок отменён"
 }
