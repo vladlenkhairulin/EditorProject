@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cloud_my_scenes">Мои сцены</string>
+    <string name="cloud_search_scenes">Поиск с начала названия</string>
+    <string name="cloud_sort_asc">А → Я</string>
+    <string name="cloud_sort_desc">Я → А</string>
+    <string name="cloud_load_more">Загрузить ещё</string>
+    <string name="cloud_empty">Пока нет облачных сцен</string>
+    <string name="cloud_no_results">Сцены не найдены</string>
+    <string name="cloud_retry">Повторить</string>
+    <string name="cloud_sign_in_again">Войти снова</string>
+    <string name="cloud_reload">Обновить данные</string>
+    <string name="cloud_sign_in_error">Не удалось войти в аккаунт</string>
+    <string name="cloud_forbidden">Доступ к данным запрещён</string>
+    <string name="cloud_conflict">Не удалось обновить сцену. Попробуйте ещё раз.</string>
+    <string name="cloud_conflict_save_again">Сцена обновилась на сервере. Ваш текст остался в редакторе. Нажмите «Сохранить» ещё раз.</string>
+    <string name="cloud_conflict_delete_again">Список обновился на сервере. Если заметка всё ещё в списке, удалите её повторно.</string>
+    <string name="cloud_conflict_note_missing">Заметка уже удалена</string>
+    <string name="cloud_rate_limit">Слишком много запросов.</string>
+    <string name="cloud_unavailable">Сервер временно недоступен</string>
+    <string name="cloud_timeout">Сервер не ответил вовремя</string>
+    <string name="cloud_connection_error">Не удалось подключиться. Проблемы с интернетом</string>
+    <string name="cloud_invalid_data">Не удалось прочитать ответ сервера</string>
+    <string name="cloud_request_error">Сервер не смог выполнить запрос</string>
+    <string name="cloud_saving">Сохранение…</string>
+    <string name="account_title">Аккаунт ARNotes</string>
+    <string name="account_email">Email</string>
+    <string name="account_password">Пароль</string>
+    <string name="account_register">Создать аккаунт</string>
+    <string name="account_sign_in">Войти</string>
+    <string name="account_sign_out">Выйти</string>
+    <string name="account_sign_in_to_open_scenes">Войдите в аккаунт во вкладке «Профиль», чтобы создавать и открывать свои сцены.</string>
+    <string name="account_invalid_email">Неверный адрес электронной почты</string>
+    <string name="account_weak_password">Для аккаунта нужен пароль от 6 символов</string>
+    <string name="account_bad_credentials">Неверные почта и пароль</string>
+    <string name="account_already_exists">Почта уже зарегистрирована</string>
+</resources>
