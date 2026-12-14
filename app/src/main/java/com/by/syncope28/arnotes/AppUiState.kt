@@ -5,5 +5,7 @@ data class AppUiState(
     val dynamicColor: Boolean = false,
     val nickname: String = "",
     val profileFromLink: Boolean = false,
-    val profileMessage: Int? = null
+    val profileMessage: Int? = null,
+    val settingsLoaded: Boolean = false,
+    val hasColorChoice: Boolean = false
 )

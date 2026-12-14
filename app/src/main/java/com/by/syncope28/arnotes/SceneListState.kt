@@ -5,7 +5,9 @@ internal data class SceneListState(
     val query: String = "",
     val ascending: Boolean = true,
     val scenes: List<SceneSummary> = emptyList(),
-    val next: SceneCursor? = null,
+    val hasMore: Boolean = false,
+    val hasCache: Boolean = false,
+    val stale: Boolean = false,
     val loading: Boolean = true,
     val error: SceneErrorUiState? = null
 )

@@ -29,12 +29,10 @@ class SceneActivity : ComponentActivity() {
         listOf(NoteList, NoteDetail(match.key.noteId))
     }
 
-    private val repository by lazy { SceneRepository(applicationContext) }
     private var curSceneId = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        appViewModel.loadSettings(this)
         Log.d(SceneKeys.LOG_TAG, SceneKeys.LOG_ON_CREATE)
         val link = intent.data
         val noteLink = if (intent.action == Intent.ACTION_VIEW && link != null) {
@@ -55,25 +53,19 @@ class SceneActivity : ComponentActivity() {
         }
         curSceneId = sceneId.orEmpty()
         val initialBackStack = noteLink?.backStack ?: listOf(NoteList)
-        fun loadScene(retry: Boolean = false) {
-            sceneViewModel.loadScene(
-                repository = repository,
-                fromCloud = fromCloud,
-                sceneId = sceneId,
-                newSceneName = newSceneName,
-                missingMessage = getString(if (link == null) R.string.scene_not_found else R.string.link_invalid),
-                loadError = getString(R.string.cannot_load_scene),
-                retry = retry,
-                messageFor = applicationContext::getString
-            )
-        }
-        loadScene()
+        sceneViewModel.loadScene(
+            fromCloud = fromCloud,
+            sceneId = sceneId,
+            newSceneName = newSceneName,
+            missingMessage = getString(if (link == null) R.string.scene_not_found else R.string.link_invalid),
+            loadError = getString(R.string.cannot_load_scene)
+        )
 
         setContent {
             val appState by appViewModel.uiState.collectAsStateWithLifecycle()
             val systemDarkTheme = isSystemInDarkTheme()
             LaunchedEffect(systemDarkTheme) {
-                appViewModel.refreshSettings(systemDarkTheme)
+                appViewModel.systemThemeChanged(systemDarkTheme)
             }
             val darkTheme = appState.darkTheme ?: systemDarkTheme
             val dynamicColor = appState.dynamicColor
@@ -96,7 +88,7 @@ class SceneActivity : ComponentActivity() {
                         onShareNote = { noteId ->
                             shareNote(noteId)
                         },
-                        onRetry = { loadScene(true) },
+                        onRetry = sceneViewModel::refresh,
                         onHome = {
                             if (!fromCloud) {
                                 val homeIntent = Intent(this@SceneActivity, MainActivity::class.java)
@@ -115,23 +107,12 @@ class SceneActivity : ComponentActivity() {
         }
     }
 
-    private fun saveScene() {
-        if (!sceneViewModel.isLocalScene) return
-        val state = sceneViewModel.uiState.value
-        if (state.result !is SceneResult.Content && state.result != SceneResult.Empty) {
-            return
-        }
-        repository.saveNotes(curSceneId, sceneViewModel.currentNotes())
-        Log.d(SceneKeys.LOG_TAG, getString(R.string.scene_saved))
-    }
-
     private fun shareScene() {
         val link = "${SceneKeys.SCENE_LINK_PREFIX}$curSceneId"
         shareLink(link, getString(R.string.share_scene))
     }
 
     private fun shareNote(noteId: String) {
-        saveScene()
         val sceneId = Uri.encode(curSceneId)
         val link = "${SceneKeys.SCENE_LINK_PREFIX}$sceneId/${SceneKeys.NOTE}/${Uri.encode(noteId)}"
         shareLink(link)
@@ -156,7 +137,7 @@ class SceneActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        appViewModel.refreshSettings()
+        sceneViewModel.refreshIfStale()
         Log.d(SceneKeys.LOG_TAG, SceneKeys.LOG_ON_RESUME)
     }
 
@@ -167,7 +148,6 @@ class SceneActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (curSceneId.isNotEmpty()) saveScene()
         Log.d(SceneKeys.LOG_TAG, SceneKeys.LOG_ON_STOP)
     }
 

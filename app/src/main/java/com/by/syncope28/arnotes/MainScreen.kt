@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -84,8 +85,15 @@ internal fun MainScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(stringResource(R.string.cloud_my_scenes), style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = onSort) {
-                    Text(stringResource(if (list.ascending) R.string.cloud_sort_asc else R.string.cloud_sort_desc))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onSort) {
+                        Text(stringResource(if (list.ascending) R.string.cloud_sort_asc else R.string.cloud_sort_desc))
+                    }
+                    if (list.error == null) {
+                        IconButton(onClick = onRefresh, enabled = !list.loading) {
+                            Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.cloud_reload))
+                        }
+                    }
                 }
             }
             OutlinedTextField(
@@ -103,6 +111,9 @@ internal fun MainScreen(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+        if (list.stale) {
+            item { Text(stringResource(R.string.scene_cache_stale)) }
+        }
         items(list.scenes, key = SceneSummary::id) { scene ->
             TextButton(onClick = { onOpenScene(scene.id) }, modifier = Modifier.fillMaxWidth()) {
                 Text(scene.name, modifier = Modifier.fillMaxWidth())
@@ -112,11 +123,13 @@ internal fun MainScreen(
             val error = list.error
             when {
                 list.loading -> CircularProgressIndicator()
-                error != null -> SceneNetworkNotice(error, if (list.next == null) onRefresh else onLoadMore)
-                list.scenes.isEmpty() -> Text(
-                    stringResource(if (list.query.isBlank()) R.string.cloud_empty else R.string.cloud_no_results)
-                )
-                list.next != null -> Button(onClick = onLoadMore) {
+                error != null -> SceneNetworkNotice(error, onRefresh)
+            }
+            if (list.scenes.isEmpty() && (list.hasCache || (!list.loading && error == null))) {
+                Text(stringResource(if (list.query.isBlank()) R.string.cloud_empty else R.string.cloud_no_results))
+            }
+            if (list.hasMore) {
+                Button(onClick = onLoadMore) {
                     Text(stringResource(R.string.cloud_load_more))
                 }
             }

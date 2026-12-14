@@ -1,96 +1,154 @@
 package com.by.syncope28.arnotes
 
+import android.app.Application
+import android.database.sqlite.SQLiteException
 import android.util.Log
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
+import java.io.IOException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 
-internal class SceneListViewModel : ViewModel() {
+internal class SceneListViewModel(private val application: Application) : AndroidViewModel(application) {
     private val repository = SceneCloud.repository
+    private val settings = AppSettings(application)
     private val _state = MutableStateFlow(SceneListState())
     val state = _state.asStateFlow()
+
+    private var cached: CachedSceneList? = null
+    private var visibleCount = PAGE_SIZE
+    private var observation: Job? = null
+    private var refreshTimer: Job? = null
     private var request: Job? = null
-    private var lastProblem: NetworkProblem? = null
-    private var retryAtMillis = 0L
+    private var lastFailure: SceneNetworkException? = null
+
+    init {
+        viewModelScope.launch {
+            settings.scenesAscending.collect { ascending ->
+                _state.update { it.copy(ascending = ascending) }
+                showCached()
+            }
+        }
+    }
 
     fun changeAccount(uid: String?) {
         if (_state.value.uid == uid) return
         request?.cancel()
-        lastProblem = null
-        retryAtMillis = 0
-        _state.value = SceneListState(uid = uid)
-        if (uid != null) refresh()
+        request = null
+        observation?.cancel()
+        refreshTimer?.cancel()
+        lastFailure = null
+        cached = null
+        visibleCount = PAGE_SIZE
+        _state.value = SceneListState(uid = uid, ascending = _state.value.ascending)
+        if (uid == null) return
+
+        observation = viewModelScope.launch {
+            repository.observeList(uid).catch { error ->
+                if (error !is SQLiteException) throw error
+                showFailure(SceneNetworkException(NetworkProblem.OTHER))
+            }.collect { data ->
+                val firstRead = cached == null
+                val newTimestamp = cached?.syncedAt != data.syncedAt
+                cached = data
+                if (firstRead) _state.update { it.copy(loading = false) }
+                showCached()
+                if (firstRead) refreshIfStale()
+                if (newTimestamp) scheduleRefresh(data.syncedAt)
+            }
+        }
     }
 
     fun changeQuery(query: String) {
         if (query.length > MAX_SCENE_NAME_LENGTH || query == _state.value.query) return
-        val previousQuery = _state.value.query.trim().lowercase()
+        visibleCount = PAGE_SIZE
         _state.update { it.copy(query = query) }
-        if (query.trim().lowercase() != previousQuery) {
-            load(after = null, pauseMillis = if (query.isBlank()) 0L else 300L)
-        }
+        showCached()
     }
 
     fun toggleSort() {
-        _state.update { it.copy(ascending = !it.ascending) }
-        load(after = null)
+        viewModelScope.launch {
+            try {
+                settings.toggleSceneOrder()
+            } catch (error: IOException) {
+                Log.e(SceneKeys.LOG_TAG, "Could not save scene sort order", error)
+            }
+        }
     }
-
-    fun refresh() = load(after = null)
 
     fun loadMore() {
-        if (_state.value.loading) return
-        val cursor = _state.value.next ?: return
-        load(after = cursor)
+        visibleCount += PAGE_SIZE
+        showCached()
     }
 
-    private fun load(after: SceneCursor?, pauseMillis: Long = 0) {
-        val current = _state.value
-        if (current.uid == null) return
-        request?.cancel()
-        val refreshToken = lastProblem == NetworkProblem.SIGN_IN
-        lastProblem = null
-        _state.update {
-            it.copy(
-                scenes = if (after == null) emptyList() else it.scenes,
-                next = after,
-                loading = true,
-                error = null
-            )
+    fun refreshIfStale() {
+        val data = cached ?: return
+        if (cacheIsStale(data.syncedAt) || !hasInternetConnection(application) ||
+            lastFailure?.problem == NetworkProblem.CONNECTION
+        ) {
+            refresh()
         }
+    }
+
+    fun refresh() {
+        val uid = _state.value.uid ?: return
+        if (request?.isActive == true) return
+        val previous = lastFailure
+        if (previous != null && System.currentTimeMillis() < previous.retryAtMillis) return
+
+        lastFailure = null
+        _state.update { it.copy(loading = true, error = null) }
+        showCached()
         request = viewModelScope.launch {
             try {
-                delay(pauseMillis)
-                if (System.currentTimeMillis() < retryAtMillis) {
-                    throw SceneNetworkException(NetworkProblem.RATE_LIMIT, retryAtMillis)
-                }
-                val page = repository.loadScenePage(
-                    current.query,
-                    current.ascending,
-                    after,
-                    refresh = refreshToken
-                )
-                _state.update {
-                    it.copy(
-                        scenes = (it.scenes + page.scenes).distinctBy(SceneSummary::id),
-                        next = page.next,
-                        loading = false
-                    )
-                }
-            } catch (error: CancellationException) {
-                Log.d(SceneKeys.LOG_SEARCH_TAG, SceneKeys.LOG_SCENE_SEARCH_CANCELLED)
-                throw error
+                if (!hasInternetConnection(application)) throw SceneNetworkException(NetworkProblem.CONNECTION)
+                repository.refreshList(uid, refreshToken = previous?.problem == NetworkProblem.SIGN_IN)
             } catch (error: SceneNetworkException) {
-                lastProblem = error.problem
-                retryAtMillis = error.retryAtMillis
-                _state.update { it.copy(loading = false, error = error.toErrorUiState()) }
+                showFailure(error)
+            } catch (_: SQLiteException) {
+                showFailure(SceneNetworkException(NetworkProblem.OTHER))
+            } finally {
+                if (isActive && _state.value.uid == uid) _state.update { it.copy(loading = false) }
             }
+        }
+    }
+
+    private fun showFailure(error: SceneNetworkException) {
+        lastFailure = error
+        _state.update { state ->
+            state.copy(loading = false, error = error.toErrorUiState(withoutCache = !state.hasCache))
+        }
+        showCached()
+    }
+
+    private fun showCached() {
+        val data = cached ?: return
+        _state.update { state ->
+            val prefix = state.query.trim().lowercase()
+            val matches = data.scenes.filter { it.name.lowercase().startsWith(prefix) }
+            val sorted = if (state.ascending) matches else matches.asReversed()
+            val hasCache = data.syncedAt != null || data.scenes.isNotEmpty()
+            state.copy(
+                scenes = sorted.take(visibleCount),
+                hasMore = sorted.size > visibleCount,
+                hasCache = hasCache,
+                stale = hasCache && (cacheIsStale(data.syncedAt) || lastFailure != null)
+            )
+        }
+    }
+
+    private fun scheduleRefresh(syncedAt: Long?) {
+        refreshTimer?.cancel()
+        if (cacheIsStale(syncedAt)) return
+        refreshTimer = viewModelScope.launch {
+            delay(checkNotNull(syncedAt) + SCENE_CACHE_MAX_AGE - System.currentTimeMillis())
+            refreshIfStale()
         }
     }
 }

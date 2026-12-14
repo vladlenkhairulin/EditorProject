@@ -7,10 +7,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 
 internal object SceneCloud {
+    val uid: String?
+        get() = FirebaseAuth.getInstance().currentUser?.takeUnless { it.isAnonymous }?.uid
+
     val repository by lazy {
         val context = FirebaseApp.getInstance().applicationContext
         val project = context.getString(R.string.project_id)
-        FirestoreScenes("https://firestore.googleapis.com/v1/", { session(project, it) })
+        val remote = FirestoreScenes("https://firestore.googleapis.com/v1/", { session(project, it) })
+        SceneRepository(SceneDatabase.get(context).sceneDao(), remote, LegacyScenes(context))
     }
 
     private suspend fun session(project: String, refresh: Boolean): FirebaseSession {

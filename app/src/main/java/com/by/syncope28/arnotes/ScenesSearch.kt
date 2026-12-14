@@ -9,7 +9,10 @@ import kotlinx.serialization.json.putJsonObject
 
 internal data class SceneSummary(val id: String, val name: String)
 internal data class SceneCursor(val name: String, val document: String)
-internal data class ScenePage(val scenes: List<SceneSummary>, val next: SceneCursor?)
+internal data class ScenePage(val detailedScenes: List<CloudScene>, val next: SceneCursor?) {
+    val scenes: List<SceneSummary>
+        get() = detailedScenes.map { it.summary }
+}
 
 internal const val PAGE_SIZE = 5
 internal const val MAX_SCENE_NAME_LENGTH = 120
@@ -20,6 +23,7 @@ internal fun sceneQuery(query: String, ascending: Boolean, after: SceneCursor?) 
             putJsonArray("fields") {
                 addJsonObject { put("fieldPath", "name") }
                 addJsonObject { put("fieldPath", "nameSearch") }
+                addJsonObject { put("fieldPath", "notes") }
             }
         }
         putJsonArray("from") { addJsonObject { put("collectionId", "scenes") } }

@@ -7,6 +7,8 @@
     <string name="cloud_load_more">Загрузить ещё</string>
     <string name="cloud_empty">Пока нет облачных сцен</string>
     <string name="cloud_no_results">Сцены не найдены</string>
+    <string name="scene_offline_no_cache">Нет подключения к интернету. Сохранённых данных пока нет.</string>
+    <string name="scene_cache_stale">Данные могут быть устаревшими</string>
     <string name="cloud_retry">Повторить</string>
     <string name="cloud_sign_in_again">Войти снова</string>
     <string name="cloud_reload">Обновить данные</string>

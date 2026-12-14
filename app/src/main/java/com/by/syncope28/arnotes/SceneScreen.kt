@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,6 +29,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -95,6 +97,11 @@ fun SceneScreen(
                     )
                 },
                 actions = {
+                    if (sceneReady && state.cloudScene && state.loadNotice == null) {
+                        IconButton(onClick = onRetry, enabled = !state.refreshing && !state.saving) {
+                            Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.cloud_reload))
+                        }
+                    }
                     if (sceneReady) {
                         IconButton(
                             onClick = {
@@ -122,6 +129,11 @@ fun SceneScreen(
                 .padding(innerPadding)
                 .padding(AppSpacing.Large)
         ) {
+            if (sceneReady) {
+                if (state.refreshing) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                if (state.stale) Text(stringResource(R.string.scene_cache_stale))
+                state.loadNotice?.let { SceneNetworkNotice(it, onRetry) }
+            }
             if (sceneReady && searchResult != null) {
                 OutlinedTextField(
                     value = query,

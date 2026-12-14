@@ -30,10 +30,11 @@ internal class FirestoreScenes(
     private val api by lazy { createFirestoreApi(baseUrl, client, json) }
 
     suspend fun loadScenePage(
-        query: String, ascending: Boolean, after: SceneCursor? = null, refresh: Boolean = false
+        query: String, ascending: Boolean, after: SceneCursor? = null, refresh: Boolean = false,
+        ownerId: String? = null
     ): ScenePage {
         val body = sceneQuery(query, ascending, after)
-        val documents = request(read = true, refresh = refresh) {
+        val documents = request(read = true, refresh = refresh, ownerId = ownerId) {
             api.runSceneQuery(it.project, it.uid, it, body)
         }.mapNotNull { it.document }
         val page = documents.take(PAGE_SIZE)
@@ -44,26 +45,26 @@ internal class FirestoreScenes(
         } else {
             null
         }
-        return ScenePage(page.map { it.summary() }, next)
+        return ScenePage(page.map { it.scene() }, next)
     }
 
-    suspend fun get(id: String, refresh: Boolean = false): CloudScene =
-        request(read = true, refresh = refresh) { api.get(it.project, it.uid, id, it) }.scene()
+    suspend fun get(id: String, refresh: Boolean = false, ownerId: String? = null): CloudScene =
+        request(read = true, refresh = refresh, ownerId = ownerId) { api.get(it.project, it.uid, id, it) }.scene()
 
-    suspend fun create(id: String, name: String, refresh: Boolean = false): CloudScene {
+    suspend fun create(id: String, name: String, refresh: Boolean = false, ownerId: String? = null): CloudScene {
         val document = buildJsonObject {
             putJsonObject("fields") {
                 put("name", stringValue(name))
                 put("nameSearch", stringValue(name.lowercase()))
             }
         }
-        return request(read = false, refresh = refresh) {
+        return request(read = false, refresh = refresh, ownerId = ownerId) {
             api.create(it.project, it.uid, id, it, listOf("name", "nameSearch"), document)
         }.scene()
     }
 
-    suspend fun saveNotes(scene: CloudScene, notes: List<Note>): CloudScene {
-        val result = request(read = false) { credentials ->
+    suspend fun saveNotes(scene: CloudScene, notes: List<Note>, ownerId: String? = null): CloudScene {
+        val result = request(read = false, ownerId = ownerId) { credentials ->
             val document = "projects/${credentials.project}/databases/(default)/documents" +
                     "/users/${credentials.uid}/scenes/${scene.summary.id}"
             api.commit(credentials.project, credentials, notesWrite(document, scene.version, notes))
@@ -103,9 +104,13 @@ internal class FirestoreScenes(
     }
 
     private suspend fun <T> request(
-        read: Boolean, refresh: Boolean = false, call: suspend (FirebaseSession) -> Response<T>
+        read: Boolean, refresh: Boolean = false, ownerId: String?,
+        call: suspend (FirebaseSession) -> Response<T>
     ): T {
         val credentials = session(refresh)
+        if (ownerId != null && credentials.uid != ownerId) {
+            throw SceneNetworkException(NetworkProblem.SIGN_IN)
+        }
         try {
             repeat(3) { attempt ->
                 val response = call(credentials)

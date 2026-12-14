@@ -7,7 +7,10 @@ data class SceneUiState(
     val userMessage: Int? = null,
     val loadNotice: SceneErrorUiState? = null,
     val saving: Boolean = false,
-    val closeEditor: Boolean = false
+    val closeEditor: Boolean = false,
+    val cloudScene: Boolean = false,
+    val stale: Boolean = false,
+    val refreshing: Boolean = false
 )
 
 data class SceneErrorUiState(val message: Int, val retryLabel: Int, val retryAtMillis: Long)
