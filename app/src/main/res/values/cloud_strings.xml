@@ -2,6 +2,8 @@
 <resources>
     <string name="cloud_my_scenes">Мои сцены</string>
     <string name="cloud_search_scenes">Поиск с начала названия</string>
+    <string name="cloud_sort_first_letter">А</string>
+    <string name="cloud_sort_last_letter">Я</string>
     <string name="cloud_sort_asc">А → Я</string>
     <string name="cloud_sort_desc">Я → А</string>
     <string name="cloud_load_more">Загрузить ещё</string>
@@ -25,6 +27,7 @@
     <string name="cloud_invalid_data">Не удалось прочитать ответ сервера</string>
     <string name="cloud_request_error">Сервер не смог выполнить запрос</string>
     <string name="cloud_saving">Сохранение…</string>
+    <string name="account_firebase_not_configured">Для входа нужно настроить Firebase</string>
     <string name="account_title">Аккаунт ARNotes</string>
     <string name="account_email">Email</string>
     <string name="account_password">Пароль</string>

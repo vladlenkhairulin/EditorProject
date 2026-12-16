@@ -8,13 +8,20 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.deeplink.DeepLinkRequest
 import androidx.navigation3.runtime.deeplink.DeepLinkUri
 import androidx.navigation3.runtime.deeplink.UriDeepLinkMatcher
 import androidx.navigation3.runtime.deeplink.withBackStack
+import com.by.syncope28.arnotes.ui.app.AppScreenContainer
+import com.by.syncope28.arnotes.ui.app.AppViewModel
+import com.by.syncope28.arnotes.ui.scene.NoteDetail
+import com.by.syncope28.arnotes.ui.scene.NoteLink
+import com.by.syncope28.arnotes.ui.scene.NoteList
+import com.by.syncope28.arnotes.ui.scene.SceneScreenContainer
+import com.by.syncope28.arnotes.ui.scene.SceneViewModel
 import com.by.syncope28.arnotes.ui.theme.ARNotesTheme
 import kotlinx.serialization.serializer
 

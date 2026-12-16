@@ -1,5 +1,9 @@
 package com.by.syncope28.arnotes
 
+import com.by.syncope28.arnotes.data.local.migrateSceneListSync
+import com.by.syncope28.arnotes.data.local.SceneDatabase
+import com.by.syncope28.arnotes.data.repository.cacheIsStale
+import com.by.syncope28.arnotes.data.repository.sceneKey
 import java.sql.DriverManager
 import java.sql.Statement
 import kotlinx.serialization.json.Json
@@ -54,7 +58,7 @@ class SceneDatabaseTest {
     }
 
     private fun createVersion2(sql: Statement) {
-        val schema = checkNotNull(javaClass.getResourceAsStream("/com.by.syncope28.arnotes.SceneDatabase/2.json"))
+        val schema = checkNotNull(javaClass.getResourceAsStream("/${SceneDatabase::class.java.name}/2.json"))
         val tables = schema.bufferedReader().use { reader ->
             Json.parseToJsonElement(reader.readText()).jsonObject.getValue("database")
                 .jsonObject.getValue("entities").jsonArray
