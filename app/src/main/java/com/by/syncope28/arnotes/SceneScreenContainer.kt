@@ -32,6 +32,8 @@ fun SceneScreenContainer(
     initialBackStack: List<NavKey>,
     onShare: () -> Unit,
     onShareNote: (String) -> Unit,
+    onRetry: () -> Unit,
+    onHome: () -> Unit,
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -51,10 +53,16 @@ fun SceneScreenContainer(
     )
 
     val popBackStack: () -> Unit = {
-        if (backStack.size > 1) {
+        if (!state.saving && backStack.size > 1) {
             if (backStack.removeLastOrNull() is NoteEdit) {
                 viewModel.changeDraft("")
             }
+        }
+    }
+    LaunchedEffect(state.closeEditor, state.saving) {
+        if (state.closeEditor && !state.saving) {
+            if (backStack.lastOrNull() is NoteEdit) popBackStack()
+            viewModel.editorClosed()
         }
     }
 
@@ -115,6 +123,8 @@ fun SceneScreenContainer(
                             }
                         },
                         onShare = onShare,
+                        onRetry = onRetry,
+                        onHome = onHome,
                         onBack = onBack
                     )
                 }
@@ -150,6 +160,7 @@ fun SceneScreenContainer(
                         result = result,
                         isNewNote = route.noteId == null,
                         draft = state.draft,
+                        saving = state.saving,
                         onDraftChange = viewModel::changeDraft,
                         onSave = {
                             if (backStack.lastOrNull() == route) {
@@ -159,7 +170,6 @@ fun SceneScreenContainer(
                                 } else {
                                     viewModel.saveNote(noteId)
                                 }
-                                popBackStack()
                             }
                         },
                         onBack = {

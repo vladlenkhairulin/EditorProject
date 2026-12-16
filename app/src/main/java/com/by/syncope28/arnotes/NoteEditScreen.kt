@@ -31,6 +31,7 @@ fun NoteEditScreen(
     result: SceneResult,
     isNewNote: Boolean,
     draft: String,
+    saving: Boolean,
     onDraftChange: (String) -> Unit,
     onSave: () -> Unit,
     onBack: () -> Unit
@@ -38,7 +39,7 @@ fun NoteEditScreen(
     val title = if (isNewNote) R.string.add_note else R.string.edit_note
     val canEdit = (result is SceneResult.Content || result == SceneResult.Empty) &&
         (isNewNote || note != null)
-    val canSave = canEdit && draft.isNotBlank()
+    val canSave = canEdit && draft.isNotBlank() && !saving
 
     Scaffold(
         modifier = Modifier
@@ -64,7 +65,7 @@ fun NoteEditScreen(
                 .padding(horizontal = AppSpacing.Large, vertical = AppSpacing.Small)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
+                IconButton(onClick = onBack, enabled = !saving) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.back)
@@ -76,9 +77,11 @@ fun NoteEditScreen(
                 )
             }
             if (canEdit) {
+                if (saving) Text(stringResource(R.string.cloud_saving))
                 OutlinedTextField(
                     value = draft,
                     onValueChange = onDraftChange,
+                    enabled = !saving,
                     label = { Text(stringResource(R.string.note_text)) },
                     shape = MaterialTheme.shapes.small,
                     modifier = Modifier

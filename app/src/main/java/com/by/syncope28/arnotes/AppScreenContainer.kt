@@ -38,6 +38,7 @@ fun AppScreenContainer(
     viewModel: AppViewModel,
     openProfile: Boolean = false,
     onShareProfile: (String) -> Unit,
+    accountContent: @Composable () -> Unit = {},
     home: @Composable () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -96,7 +97,8 @@ fun AppScreenContainer(
                     state = state,
                     onNicknameChange = viewModel::changeNickname,
                     onSave = viewModel::saveProfile,
-                    onShare = { onShareProfile(viewModel.profileLink()) }
+                    onShare = { onShareProfile(viewModel.profileLink()) },
+                    accountContent = accountContent
                 )
             }
         }

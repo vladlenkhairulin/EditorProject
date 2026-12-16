@@ -18,18 +18,27 @@ import java.util.UUID
 
 class MainActivity : ComponentActivity() {
     private val appViewModel: AppViewModel by viewModels()
+    private val accountViewModel: AccountViewModel by viewModels()
+    private val sceneListViewModel: SceneListViewModel by viewModels()
     private var sceneName by mutableStateOf("")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         appViewModel.loadSettings(this)
         enableEdgeToEdge()
         val openProfile = intent.action == Intent.ACTION_VIEW && intent.data?.path == SceneKeys.PROFILE_PATH
+        val openHome = intent.getBooleanExtra(SceneKeys.EXTRA_OPEN_HOME, false)
         val uri = intent.data
         if (openProfile && savedInstanceState == null && uri != null) {
             appViewModel.openProfileLink(uri)
         }
         setContent {
             val appState by appViewModel.uiState.collectAsStateWithLifecycle()
+            val account by accountViewModel.state.collectAsStateWithLifecycle()
+            val sceneList by sceneListViewModel.state.collectAsStateWithLifecycle()
+            LaunchedEffect(account.uid) {
+                sceneName = ""
+                sceneListViewModel.changeAccount(account.uid)
+            }
             var selectedDynamicColor by rememberSaveable {
                 mutableStateOf<Boolean?>(null)
             }
@@ -44,7 +53,7 @@ class MainActivity : ComponentActivity() {
                 dynamicColor = dynamicColor
             ) {
                 when {
-                    !openProfile && selectedDynamicColor == null -> {
+                    !openHome && !openProfile && selectedDynamicColor == null -> {
                         ColorChoiceScreen(
                             onColorSelected = {
                                 selectedDynamicColor = it
@@ -59,26 +68,31 @@ class MainActivity : ComponentActivity() {
                             openProfile = openProfile,
                             onShareProfile = { link ->
                                 shareProfile(link)
+                            },
+                            accountContent = {
+                                AccountSection(
+                                    state = account,
+                                    onRegister = accountViewModel::register,
+                                    onSignIn = accountViewModel::signIn,
+                                    onSignOut = accountViewModel::signOut
+                                )
                             }
                         ) {
                             MainScreen(
                                 sceneName = sceneName,
                                 onSceneNameChange = {
-                                    sceneName = it
+                                    if (it.length <= MAX_SCENE_NAME_LENGTH) sceneName = it
                                 },
                                 onCreateScene = {
-                                    if (sceneName != "") {
-                                        val sceneId = UUID.randomUUID().toString()
-                                        val intent = Intent(
-                                            this, SceneActivity::class.java
-                                        )
-                                        intent.putExtra(SceneKeys.EXTRA_SCENE_NAME, sceneName)
-                                        intent.putExtra(SceneKeys.EXTRA_SCENE_ID, sceneId)
-                                        intent.putExtra(SceneKeys.EXTRA_DARK_THEME, darkTheme)
-                                        intent.putExtra(SceneKeys.EXTRA_DYNAMIC_COLOR, dynamicColor)
-                                        startActivity(intent)
-                                    }
-                                }
+                                    openScene(UUID.randomUUID().toString(), sceneName.trim(), darkTheme, dynamicColor)
+                                },
+                                signedIn = account.uid != null,
+                                list = if (sceneList.uid == account.uid) sceneList else SceneListState(),
+                                onQueryChange = sceneListViewModel::changeQuery,
+                                onSort = sceneListViewModel::toggleSort,
+                                onOpenScene = { openScene(it, null, darkTheme, dynamicColor) },
+                                onRefresh = sceneListViewModel::refresh,
+                                onLoadMore = sceneListViewModel::loadMore
                             )
                         }
                     }
@@ -90,6 +104,17 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         appViewModel.refreshSettings()
+        sceneListViewModel.refresh()
+    }
+
+    private fun openScene(id: String, name: String?, darkTheme: Boolean, dynamicColor: Boolean) {
+        val intent = Intent(this, SceneActivity::class.java)
+            .putExtra(SceneKeys.EXTRA_SCENE_ID, id)
+            .putExtra(SceneKeys.EXTRA_CLOUD_SCENE, true)
+            .putExtra(SceneKeys.EXTRA_DARK_THEME, darkTheme)
+            .putExtra(SceneKeys.EXTRA_DYNAMIC_COLOR, dynamicColor)
+        if (name != null) intent.putExtra(SceneKeys.EXTRA_SCENE_NAME, name)
+        startActivity(intent)
     }
 
     private fun shareProfile(link: String) {

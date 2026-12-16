@@ -2,6 +2,7 @@
     <string name="app_name">ARNotes</string>
     <string name="hide">Скрыть</string>
     <string name="search_notes">Поиск по заметкам</string>
+    <string name="clear_search">Очистить поиск</string>
     <string name="sort_notes_alphabetically">По алфавиту</string>
     <string name="no_matching_notes">По запросу ничего не найдено</string>
     <string name="note_search_error">Не удалось выполнить поиск</string>
@@ -24,6 +25,7 @@
     <string name="no_notes">Заметок нет :(</string>
     <string name="add_first_note">ДОБАВЬТЕ ПЕРВУЮ ЗАМЕТКУ</string>
     <string name="back">Назад</string>
+    <string name="back_to_home">На главный экран</string>
 
     <string name="light_theme">Светлая</string>
     <string name="dark_theme">Тёмная</string>

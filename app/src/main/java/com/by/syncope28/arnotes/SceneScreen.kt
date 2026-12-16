@@ -15,8 +15,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -53,7 +55,9 @@ fun SceneScreen(
     alphabetical: Boolean = false,
     searchResult: SceneResult? = null,
     onQueryChange: (String) -> Unit = {},
-    onSortChange: (Boolean) -> Unit = {}
+    onSortChange: (Boolean) -> Unit = {},
+    onRetry: () -> Unit = {},
+    onHome: (() -> Unit)? = null
 ) {
     val sceneReady = state.result is SceneResult.Content || state.result == SceneResult.Empty
     val visibleResult = if (sceneReady && searchResult != null) searchResult else state.result
@@ -77,6 +81,13 @@ fun SceneScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    if (onHome != null) {
+                        IconButton(onClick = onHome, enabled = !state.saving) {
+                            Icon(Icons.Default.Home, contentDescription = stringResource(R.string.back_to_home))
+                        }
+                    }
+                },
                 title = {
                     Text(
                         text = state.sceneName,
@@ -117,6 +128,13 @@ fun SceneScreen(
                     onValueChange = onQueryChange,
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.search_notes)) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { onQueryChange("") }) {
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.clear_search))
+                            }
+                        }
+                    },
                     singleLine = true
                 )
                 FilterChip(
@@ -167,11 +185,16 @@ fun SceneScreen(
                             Spacer(
                                 modifier = Modifier.height(AppSpacing.Medium)
                             )
-                            Text(
-                                text = result.message,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
+                            val notice = state.loadNotice
+                            if (notice != null) {
+                                SceneNetworkNotice(notice, onRetry)
+                            } else {
+                                Text(
+                                    text = result.message,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
                             Spacer(
                                 modifier = Modifier.height(AppSpacing.Medium)
                             )
