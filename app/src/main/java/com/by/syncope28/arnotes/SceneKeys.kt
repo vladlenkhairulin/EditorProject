@@ -36,6 +36,8 @@ object SceneKeys {
     const val NOTE_LINK_PATTERN = "${SCENE_LINK_PREFIX}{sceneId}/$NOTE/{noteId}"
     const val SHARE_MIME_TYPE = "text/plain"
 
+    const val LOG_SCENE_SEARCH_CANCELLED = "Поиск сцен отменён"
+
     const val LOG_TAG = "ARNotes"
     const val LOG_ON_CREATE = "onCreate"
     const val LOG_ON_START = "onStart"
@@ -45,6 +47,5 @@ object SceneKeys {
     const val LOG_ON_DESTROY = "onDestroy"
     const val LOG_LOAD_SCENE = "loadScene"
     const val LOG_SEARCH_TAG = "ARNotesSearch"
-    const val LOG_SCENE_SEARCH_CANCELLED = "Поиск сцен отменён"
     const val LOG_NOTE_SEARCH_CANCELLED = "Поиск заметок отменён"
 }
