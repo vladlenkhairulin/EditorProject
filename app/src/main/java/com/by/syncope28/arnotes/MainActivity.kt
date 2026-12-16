@@ -1,19 +1,32 @@
 package com.by.syncope28.arnotes
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.by.syncope28.arnotes.ui.theme.ARNotesTheme
-import android.content.Intent
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.by.syncope28.arnotes.data.remote.MAX_SCENE_NAME_LENGTH
+import com.by.syncope28.arnotes.ui.account.AccountSection
+import com.by.syncope28.arnotes.ui.account.AccountViewModel
+import com.by.syncope28.arnotes.ui.app.AppScreenContainer
+import com.by.syncope28.arnotes.ui.app.AppViewModel
+import com.by.syncope28.arnotes.ui.app.ColorChoiceScreen
+import com.by.syncope28.arnotes.ui.home.MainScreen
+import com.by.syncope28.arnotes.ui.home.SceneListState
+import com.by.syncope28.arnotes.ui.home.SceneListViewModel
+import com.by.syncope28.arnotes.ui.theme.ARNotesTheme
 import java.util.UUID
 
 class MainActivity : ComponentActivity() {
@@ -23,7 +36,6 @@ class MainActivity : ComponentActivity() {
     private var sceneName by mutableStateOf("")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        appViewModel.loadSettings(this)
         enableEdgeToEdge()
         val openProfile = intent.action == Intent.ACTION_VIEW && intent.data?.path == SceneKeys.PROFILE_PATH
         val openHome = intent.getBooleanExtra(SceneKeys.EXTRA_OPEN_HOME, false)
@@ -39,12 +51,9 @@ class MainActivity : ComponentActivity() {
                 sceneName = ""
                 sceneListViewModel.changeAccount(account.uid)
             }
-            var selectedDynamicColor by rememberSaveable {
-                mutableStateOf<Boolean?>(null)
-            }
             val systemDarkTheme = isSystemInDarkTheme()
             LaunchedEffect(systemDarkTheme) {
-                appViewModel.refreshSettings(systemDarkTheme)
+                appViewModel.systemThemeChanged(systemDarkTheme)
             }
             val darkTheme = appState.darkTheme ?: systemDarkTheme
             val dynamicColor = appState.dynamicColor
@@ -53,13 +62,14 @@ class MainActivity : ComponentActivity() {
                 dynamicColor = dynamicColor
             ) {
                 when {
-                    !openHome && !openProfile && selectedDynamicColor == null -> {
-                        ColorChoiceScreen(
-                            onColorSelected = {
-                                selectedDynamicColor = it
-                                appViewModel.changeDynamicColor(it)
-                            }
-                        )
+                    !appState.settingsLoaded -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
+
+                    !openHome && !openProfile && !appState.hasColorChoice -> {
+                        ColorChoiceScreen(onColorSelected = appViewModel::changeDynamicColor)
                     }
 
                     else -> {
@@ -103,8 +113,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        appViewModel.refreshSettings()
-        sceneListViewModel.refresh()
+        sceneListViewModel.refreshIfStale()
     }
 
     private fun openScene(id: String, name: String?, darkTheme: Boolean, dynamicColor: Boolean) {

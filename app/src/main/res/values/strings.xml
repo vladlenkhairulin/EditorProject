@@ -48,5 +48,6 @@
     <string name="save_profile">Сохранить</string>
     <string name="share_profile">Поделиться профилем</string>
     <string name="profile_saved">Профиль сохранён</string>
+    <string name="profile_save_error">Не удалось сохранить профиль</string>
     <string name="profile_link_error">Ссылка на профиль недействительна</string>
 </resources>

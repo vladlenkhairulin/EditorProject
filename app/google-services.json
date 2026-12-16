@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1033895137974",
+    "project_id": "arnotes-8823e",
+    "storage_bucket": "arnotes-8823e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1033895137974:android:894c9a540ceff899b74c17",
+        "android_client_info": {
+          "package_name": "com.by.syncope28.arnotes"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDGz6ht8MqYrtf7jC1Eddq2oR6O9fRsQqw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
