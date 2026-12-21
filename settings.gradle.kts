@@ -23,4 +23,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ARNotes"
-include(":app")
+include(":app", ":core", ":feature:scenes")

@@ -1,25 +1,26 @@
 package com.by.syncope28.arnotes.ui.app
 
-import android.app.Application
 import android.net.Uri
 import android.util.Log
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import com.by.syncope28.arnotes.data.settings.AppSettings
+import com.by.syncope28.arnotes.core.settings.AppSettings
 import com.by.syncope28.arnotes.R
 import com.by.syncope28.arnotes.SceneKeys
+import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
+import javax.inject.Inject
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class AppViewModel(
-    application: Application,
-    private val savedStateHandle: SavedStateHandle
-) : AndroidViewModel(application) {
-    private val settings = AppSettings(application)
+@HiltViewModel
+class AppViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle,
+    private val settings: AppSettings
+) : ViewModel() {
     private var savedNickname = ""
     private val _uiState = MutableStateFlow(
         AppUiState(

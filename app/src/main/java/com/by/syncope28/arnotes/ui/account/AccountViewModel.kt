@@ -1,12 +1,11 @@
 package com.by.syncope28.arnotes.ui.account
 
-import android.app.Application
+import com.by.syncope28.arnotes.feature.scenes.R as ScenesResources
+
 import android.util.Patterns
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.ViewModelimport androidx.lifecycle.viewModelScope
 import com.by.syncope28.arnotes.R
-import com.by.syncope28.arnotes.data.repository.SceneCloud
-import com.google.firebase.auth.FirebaseAuth
+import com.by.syncope28.arnotes.data.remote.SceneAccountimport com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
@@ -14,16 +13,14 @@ import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
-import kotlinx.coroutines.CancellationException
+import dagger.hilt.android.lifecycle.HiltViewModelimport javax.inject.Injectimport kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
-internal class AccountViewModel(application: Application) : AndroidViewModel(application) {
-    private val auth = SceneCloud.auth(application)
-    private val _state = MutableStateFlow(AccountState())
+@HiltViewModelinternal class AccountViewModel @Inject constructor(account: SceneAccount) : ViewModel() {    private val auth = account.auth()    private val _state = MutableStateFlow(AccountState())
     val state = _state.asStateFlow()
     private val listener = FirebaseAuth.AuthStateListener { updateUser(it.currentUser) }
 
@@ -91,8 +88,8 @@ internal class AccountViewModel(application: Application) : AndroidViewModel(app
         is FirebaseAuthWeakPasswordException -> R.string.account_weak_password
         is FirebaseAuthInvalidCredentialsException, is FirebaseAuthInvalidUserException ->
             R.string.account_bad_credentials
-        is FirebaseNetworkException -> R.string.cloud_connection_error
-        is FirebaseTooManyRequestsException -> R.string.cloud_rate_limit
-        else -> R.string.cloud_sign_in_error
+        is FirebaseNetworkException -> ScenesResources.string.cloud_connection_error
+        is FirebaseTooManyRequestsException -> ScenesResources.string.cloud_rate_limit
+        else -> ScenesResources.string.cloud_sign_in_error
     }
 }
