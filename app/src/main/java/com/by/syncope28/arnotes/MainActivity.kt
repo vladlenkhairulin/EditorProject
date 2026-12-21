@@ -1,10 +1,14 @@
 package com.by.syncope28.arnotes
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -16,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.by.syncope28.arnotes.data.remote.MAX_SCENE_NAME_LENGTH
 import com.by.syncope28.arnotes.ui.account.AccountSection
@@ -33,6 +38,9 @@ class MainActivity : ComponentActivity() {
     private val appViewModel: AppViewModel by viewModels()
     private val accountViewModel: AccountViewModel by viewModels()
     private val sceneListViewModel: SceneListViewModel by viewModels()
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        sceneListViewModel.refresh()
+    }
     private var sceneName by mutableStateOf("")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,7 +109,8 @@ class MainActivity : ComponentActivity() {
                                 onQueryChange = sceneListViewModel::changeQuery,
                                 onSort = sceneListViewModel::toggleSort,
                                 onOpenScene = { openScene(it, null, darkTheme, dynamicColor) },
-                                onRefresh = sceneListViewModel::refresh,
+                                onRefresh = ::refreshScenes,
+                                onCancelSync = sceneListViewModel::cancelSync,
                                 onLoadMore = sceneListViewModel::loadMore
                             )
                         }
@@ -114,6 +123,16 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         sceneListViewModel.refreshIfStale()
+    }
+
+    private fun refreshScenes() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            sceneListViewModel.refresh()
+        }
     }
 
     private fun openScene(id: String, name: String?, darkTheme: Boolean, dynamicColor: Boolean) {

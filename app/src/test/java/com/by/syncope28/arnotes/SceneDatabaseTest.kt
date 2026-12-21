@@ -1,6 +1,7 @@
 package com.by.syncope28.arnotes
 
 import com.by.syncope28.arnotes.data.local.migrateSceneListSync
+import com.by.syncope28.arnotes.data.local.createSceneSyncTable
 import com.by.syncope28.arnotes.data.local.SceneDatabase
 import com.by.syncope28.arnotes.data.repository.cacheIsStale
 import com.by.syncope28.arnotes.data.repository.sceneKey
@@ -21,7 +22,7 @@ class SceneDatabaseTest {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
             db.createStatement().use { sql ->
                 sql.execute("PRAGMA foreign_keys = ON")
-                createVersion2(sql)
+                createTables(sql, version = 2)
                 sql.execute("INSERT INTO scenes VALUES ('user/kitchen', 'user', 'kitchen', 'Кухня', 'кухня', 'v1', 1000)")
                 sql.execute("INSERT INTO notes VALUES ('user/kitchen', 'tea', 'Купить чай', 0)")
                 sql.execute("INSERT INTO scene_list_sync (ownerId, syncedAt, ascending) VALUES ('user', 2000, 1)")
@@ -50,6 +51,34 @@ class SceneDatabaseTest {
     }
 
     @Test
+    fun migration3To4KeepsCachedScenesAndAddsSyncState() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { sql ->
+                createTables(sql, version = 3)
+                sql.execute("INSERT INTO scenes VALUES ('user/kitchen', 'user', 'kitchen', 'Kitchen', 'kitchen', 'v1', 1000)")
+                sql.execute("INSERT INTO scene_list_sync VALUES ('user', 1000)")
+                createSceneSyncTable { sql.execute(it) }
+                sql.execute("""
+                    INSERT INTO scene_sync_runs (ownerId, workId, phase, loadedScenes, retryAtMillis)
+                    VALUES ('user', 'task', 'RUNNING', 3, 0)
+                """.trimIndent())
+                sql.executeQuery("""
+                    SELECT s.name, cache.syncedAt, run.workId, run.loadedScenes
+                    FROM scenes s
+                    JOIN scene_list_sync cache ON cache.ownerId = s.ownerId
+                    JOIN scene_sync_runs run ON run.ownerId = s.ownerId
+                """.trimIndent()).use { row ->
+                    assertTrue(row.next())
+                    assertEquals("Kitchen", row.getString(1))
+                    assertEquals(1000L, row.getLong(2))
+                    assertEquals("task", row.getString(3))
+                    assertEquals(3, row.getInt(4))
+                }
+            }
+        }
+    }
+
+    @Test
     fun cacheBecomesStaleAfter15Minutes() {
         val syncedAt = 1000L
         val expiry = syncedAt + 15 * 60 * 1000L
@@ -57,8 +86,8 @@ class SceneDatabaseTest {
         assertTrue(cacheIsStale(syncedAt, expiry))
     }
 
-    private fun createVersion2(sql: Statement) {
-        val schema = checkNotNull(javaClass.getResourceAsStream("/${SceneDatabase::class.java.name}/2.json"))
+    private fun createTables(sql: Statement, version: Int) {
+        val schema = checkNotNull(javaClass.getResourceAsStream("/${SceneDatabase::class.java.name}/$version.json"))
         val tables = schema.bufferedReader().use { reader ->
             Json.parseToJsonElement(reader.readText()).jsonObject.getValue("database")
                 .jsonObject.getValue("entities").jsonArray

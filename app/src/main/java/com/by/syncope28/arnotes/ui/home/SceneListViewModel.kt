@@ -5,7 +5,8 @@ import android.database.sqlite.SQLiteException
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.by.syncope28.arnotes.data.remote.hasInternetConnection
+import com.by.syncope28.arnotes.background.SceneSync
+import com.by.syncope28.arnotes.data.local.SceneSyncPhase
 import com.by.syncope28.arnotes.data.remote.MAX_SCENE_NAME_LENGTH
 import com.by.syncope28.arnotes.data.remote.NetworkProblem
 import com.by.syncope28.arnotes.data.remote.PAGE_SIZE
@@ -21,14 +22,15 @@ import java.io.IOException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-internal class SceneListViewModel(private val application: Application) : AndroidViewModel(application) {
+internal class SceneListViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = SceneCloud.repository(application)
+    private val sync = SceneSync(application)
     private val settings = AppSettings(application)
     private val _state = MutableStateFlow(SceneListState())
     val state = _state.asStateFlow()
@@ -37,8 +39,6 @@ internal class SceneListViewModel(private val application: Application) : Androi
     private var visibleCount = PAGE_SIZE
     private var observation: Job? = null
     private var refreshTimer: Job? = null
-    private var request: Job? = null
-    private var lastFailure: SceneNetworkException? = null
 
     init {
         viewModelScope.launch {
@@ -51,29 +51,32 @@ internal class SceneListViewModel(private val application: Application) : Androi
 
     fun changeAccount(uid: String?) {
         if (_state.value.uid == uid) return
-        request?.cancel()
-        request = null
         observation?.cancel()
         refreshTimer?.cancel()
-        lastFailure = null
         cached = null
         visibleCount = PAGE_SIZE
         _state.value = SceneListState(uid = uid, ascending = _state.value.ascending)
         if (uid == null) return
 
         observation = viewModelScope.launch {
-            repository.observeList(uid).catch { error ->
-                if (error !is SQLiteException) throw error
-                showFailure(SceneNetworkException(NetworkProblem.OTHER))
-            }.collect { data ->
-                val firstRead = cached == null
-                val newTimestamp = cached?.syncedAt != data.syncedAt
-                cached = data
-                if (firstRead) _state.update { it.copy(loading = false) }
-                showCached()
-                if (firstRead) refreshIfStale()
-                if (newTimestamp) scheduleRefresh(data.syncedAt)
-            }
+            combine(repository.observeList(uid), sync.observe(uid)) { data, run -> data to run }
+                .catch { error ->
+                    if (error !is SQLiteException) throw error
+                    val failure = SceneNetworkException(NetworkProblem.OTHER).toErrorUiState()
+                    _state.update { it.copy(loading = false, error = failure) }
+                }.collect { (data, run) ->
+                    val firstRead = cached == null
+                    val newTimestamp = cached?.syncedAt != data.syncedAt
+                    cached = data
+                    val error = if (run?.phase == SceneSyncPhase.FAILED) {
+                        SceneNetworkException(run.problem ?: NetworkProblem.OTHER, run.retryAtMillis)
+                            .toErrorUiState(withoutCache = data.syncedAt == null && data.scenes.isEmpty())
+                    } else null
+                    _state.update { it.copy(loading = false, sync = run, error = error) }
+                    showCached()
+                    if (firstRead) refreshIfStale()
+                    if (newTimestamp) scheduleRefresh(data.syncedAt)
+                }
         }
     }
 
@@ -101,42 +104,17 @@ internal class SceneListViewModel(private val application: Application) : Androi
 
     fun refreshIfStale() {
         val data = cached ?: return
-        if (cacheIsStale(data.syncedAt) || !hasInternetConnection(application) ||
-            lastFailure?.problem == NetworkProblem.CONNECTION
-        ) {
-            refresh()
-        }
+        val phase = _state.value.sync?.phase
+        if (cacheIsStale(data.syncedAt) && (phase == null || phase == SceneSyncPhase.SUCCEEDED)) refresh()
     }
 
     fun refresh() {
         val uid = _state.value.uid ?: return
-        if (request?.isActive == true) return
-        val previous = lastFailure
-        if (previous != null && System.currentTimeMillis() < previous.retryAtMillis) return
-
-        lastFailure = null
-        _state.update { it.copy(loading = true, error = null) }
-        showCached()
-        request = viewModelScope.launch {
-            try {
-                if (!hasInternetConnection(application)) throw SceneNetworkException(NetworkProblem.CONNECTION)
-                repository.refreshList(uid, refreshToken = previous?.problem == NetworkProblem.SIGN_IN)
-            } catch (error: SceneNetworkException) {
-                showFailure(error)
-            } catch (_: SQLiteException) {
-                showFailure(SceneNetworkException(NetworkProblem.OTHER))
-            } finally {
-                if (isActive && _state.value.uid == uid) _state.update { it.copy(loading = false) }
-            }
-        }
+        sync.enqueue(uid)
     }
 
-    private fun showFailure(error: SceneNetworkException) {
-        lastFailure = error
-        _state.update { state ->
-            state.copy(loading = false, error = error.toErrorUiState(withoutCache = !state.hasCache))
-        }
-        showCached()
+    fun cancelSync() {
+        if (_state.value.syncActive) _state.value.sync?.let { sync.cancel(it.workId) }
     }
 
     private fun showCached() {
@@ -150,7 +128,7 @@ internal class SceneListViewModel(private val application: Application) : Androi
                 scenes = sorted.take(visibleCount),
                 hasMore = sorted.size > visibleCount,
                 hasCache = hasCache,
-                stale = hasCache && (cacheIsStale(data.syncedAt) || lastFailure != null)
+                stale = hasCache && (cacheIsStale(data.syncedAt) || state.error != null)
             )
         }
     }

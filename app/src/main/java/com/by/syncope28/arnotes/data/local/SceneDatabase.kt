@@ -135,9 +135,10 @@ internal fun migrateSceneListSync(execSql: (String) -> Unit) {
     execSql("ALTER TABLE scene_list_sync_new RENAME TO scene_list_sync")
 }
 
-@Database(entities = [SceneEntity::class, NoteEntity::class, SceneListSync::class], version = 3)
+@Database(entities = [SceneEntity::class, NoteEntity::class, SceneListSync::class, SceneSyncRun::class], version = 4)
 internal abstract class SceneDatabase : RoomDatabase() {
     abstract fun sceneDao(): SceneDao
+    abstract fun sceneSyncDao(): SceneSyncDao
 
     companion object {
         private var database: SceneDatabase? = null
@@ -145,6 +146,6 @@ internal abstract class SceneDatabase : RoomDatabase() {
         @Synchronized
         fun get(context: Context): SceneDatabase = database ?: Room.databaseBuilder(
             context.applicationContext, SceneDatabase::class.java, "scenes.db"
-        ).addMigrations(SCENE_MIGRATION_2_3).build().also { database = it }
+        ).addMigrations(SCENE_MIGRATION_2_3, SCENE_MIGRATION_3_4).build().also { database = it }
     }
 }
