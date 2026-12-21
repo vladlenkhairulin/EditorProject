@@ -34,7 +34,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.by.syncope28.arnotes.R
 import com.by.syncope28.arnotes.ui.app.AppUiState
-import com.by.syncope28.arnotes.ui.theme.AppSpacing
+import com.by.syncope28.arnotes.core.ui.AppSpacing
 
 @Composable
 fun ProfileScreen(

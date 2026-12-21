@@ -1,5 +1,7 @@
 package com.by.syncope28.arnotes
 
+import com.by.syncope28.arnotes.feature.scenes.R as ScenesResources
+
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -23,12 +25,9 @@ import com.by.syncope28.arnotes.ui.scene.NoteList
 import com.by.syncope28.arnotes.ui.scene.SceneScreenContainer
 import com.by.syncope28.arnotes.ui.scene.SceneViewModel
 import com.by.syncope28.arnotes.ui.theme.ARNotesTheme
-import kotlinx.serialization.serializer
+import dagger.hilt.android.AndroidEntryPointimport kotlinx.serialization.serializer
 
-class SceneActivity : ComponentActivity() {
-    private val sceneViewModel: SceneViewModel by viewModels()
-    private val appViewModel: AppViewModel by viewModels()
-
+@AndroidEntryPointclass SceneActivity : ComponentActivity() {    private val sceneViewModel: SceneViewModel by viewModels()    private val appViewModel: AppViewModel by viewModels()
     private val noteLinkMatcher = UriDeepLinkMatcher(
         DeepLinkUri(SceneKeys.NOTE_LINK_PATTERN),
         serializer<NoteLink>()
@@ -64,8 +63,8 @@ class SceneActivity : ComponentActivity() {
             fromCloud = fromCloud,
             sceneId = sceneId,
             newSceneName = newSceneName,
-            missingMessage = getString(if (link == null) R.string.scene_not_found else R.string.link_invalid),
-            loadError = getString(R.string.cannot_load_scene)
+            missingMessage = getString(if (link == null) ScenesResources.string.scene_not_found else R.string.link_invalid),
+            loadError = getString(ScenesResources.string.cannot_load_scene)
         )
 
         setContent {
@@ -116,7 +115,7 @@ class SceneActivity : ComponentActivity() {
 
     private fun shareScene() {
         val link = "${SceneKeys.SCENE_LINK_PREFIX}$curSceneId"
-        shareLink(link, getString(R.string.share_scene))
+        shareLink(link, getString(ScenesResources.string.share_scene))
     }
 
     private fun shareNote(noteId: String) {

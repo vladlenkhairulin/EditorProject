@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hide">Скрыть</string>
+    <string name="search_notes">Поиск по заметкам</string>
+    <string name="clear_search">Очистить поиск</string>
+    <string name="sort_notes_alphabetically">По алфавиту</string>
+    <string name="no_matching_notes">По запросу ничего не найдено</string>
+    <string name="note_search_error">Не удалось выполнить поиск</string>
+    <string name="scene_name">Название сцены</string>
+    <string name="create_scene">Создать сцену</string>
+    <string name="scene_not_found">Сцена не найдена</string>
+    <string name="cannot_load_scene">Не удаётся загрузить сцену</string>
+    <string name="note_text">Текст заметки</string>
+    <string name="add_note">Добавить заметку</string>
+    <string name="delete">Удалить</string>
+    <string name="share_scene">Поделиться сценой</string>
+    <string name="share_note">Поделиться ссылкой на заметку</string>
+    <string name="loading_scene">Загрузка сцены</string>
+    <string name="no_notes">Заметок нет :(</string>
+    <string name="add_first_note">ДОБАВЬТЕ ПЕРВУЮ ЗАМЕТКУ</string>
+    <string name="back">Назад</string>
+    <string name="back_to_home">На главный экран</string>
+    <string name="edit">Редактировать</string>
+    <string name="save_note">Сохранить изменения</string>
+    <string name="note_added">Заметка добавлена</string>
+    <string name="note_changed">Заметка изменена</string>
+    <string name="note_deleted">Заметка удалена</string>
+    <string name="note_detail">Заметка</string>
+    <string name="edit_note">Редактирование заметки</string>
+    <string name="note_not_found">Заметка не найдена</string>
+</resources>

@@ -15,7 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.by.syncope28.arnotes.R
-import com.by.syncope28.arnotes.ui.theme.AppSpacing
+import com.by.syncope28.arnotes.core.ui.AppSpacing
 
 @Composable
 fun ColorChoiceScreen(onColorSelected: (Boolean) -> Unit) {
