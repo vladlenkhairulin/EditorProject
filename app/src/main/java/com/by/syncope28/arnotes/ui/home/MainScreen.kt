@@ -55,6 +55,7 @@ internal fun MainScreen(
     onSort: () -> Unit,
     onOpenScene: (String) -> Unit,
     onRefresh: () -> Unit,
+    onCancelSync: () -> Unit,
     onLoadMore: () -> Unit
 ) {
     if (!signedIn) {
@@ -123,7 +124,7 @@ internal fun MainScreen(
                         }
                     }
                     if (list.error == null) {
-                        IconButton(onClick = onRefresh, enabled = !list.loading) {
+                        IconButton(onClick = onRefresh, enabled = !list.loading && !list.syncActive) {
                             Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.cloud_reload))
                         }
                     }
@@ -147,6 +148,9 @@ internal fun MainScreen(
         if (list.stale) {
             item { Text(stringResource(R.string.scene_cache_stale)) }
         }
+        list.sync?.let { run ->
+            item { SceneSyncStatus(run, onCancelSync) }
+        }
         items(list.scenes, key = SceneSummary::id) { scene ->
             TextButton(onClick = { onOpenScene(scene.id) }, modifier = Modifier.fillMaxWidth()) {
                 Text(scene.name, modifier = Modifier.fillMaxWidth())
@@ -158,7 +162,7 @@ internal fun MainScreen(
                 list.loading -> CircularProgressIndicator()
                 error != null -> SceneNetworkNotice(error, onRefresh)
             }
-            if (list.scenes.isEmpty() && (list.hasCache || (!list.loading && error == null))) {
+            if (list.scenes.isEmpty() && (list.hasCache || (!list.loading && !list.syncActive && error == null))) {
                 Text(stringResource(if (list.query.isBlank()) R.string.cloud_empty else R.string.cloud_no_results))
             }
             if (list.hasMore) {

@@ -30,12 +30,15 @@ internal class SceneRepository(
                 ?.let(mapper::toCachedScene)
         }
 
-    suspend fun refreshList(ownerId: String, refreshToken: Boolean = false) = updates.withLock {
+    suspend fun refreshList(
+        ownerId: String, refreshToken: Boolean = false, onProgress: suspend (Int) -> Unit
+    ) = updates.withLock {
         val loaded = mutableListOf<CloudScene>()
         var cursor: SceneCursor? = null
         do {
             val page = remote.loadScenePage("", true, cursor, refreshToken && cursor == null, ownerId)
             loaded.addAll(page.detailedScenes)
+            onProgress(loaded.size)
             cursor = page.next
         } while (cursor != null)
 

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scene_sync_channel">Синхронизация сцен</string>
+    <string name="scene_sync_waiting">Обновление сцен в очереди. Нужен интернет</string>
+    <string name="scene_sync_retrying">Временная ошибка. Обновление повторится автоматически</string>
+    <string name="scene_sync_progress">Загружено сцен: %1$d</string>
+    <string name="scene_sync_loading">Обновление списка сцен</string>
+    <string name="scene_sync_success">Список сцен обновлён</string>
+    <string name="scene_sync_failure">Не удалось обновить список сцен</string>
+    <string name="scene_sync_cancelled">Обновление сцен отменено</string>
+    <string name="scene_sync_cancel">Отменить обновление</string>
+</resources>
